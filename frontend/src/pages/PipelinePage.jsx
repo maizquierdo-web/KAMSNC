@@ -9,12 +9,16 @@ import { useChannelTypes } from '../hooks/useChannelTypes';
 import { leadOriginGroups, normalizeLeadSources } from '../lib/leadSources.mjs';
 import { formatVolume, getVolumeConfig, VOLUME_UNITS } from '../components/VolumeEditor';
 import {
-  PIPELINE_CONFIG, REJECTION_REASON_OPTIONS, STATUS_CONFIG, STATUS_LIST, STATUS_TO_DEFAULT_STAGE, LEAD_SOURCE_OPTIONS,
+  PIPELINE_CONFIG, REJECTION_REASON_OPTIONS, STATUS_CONFIG, STATUS_LIST as CRM_STATUS_LIST, STATUS_TO_DEFAULT_STAGE, LEAD_SOURCE_OPTIONS,
 } from '../lib/crmConstants';
 import {
   Loader2, ChevronRight, ChevronDown, X, Check, Filter,
   Calendar, Users, TrendingUp, Clock, Building2
 } from 'lucide-react';
+
+const STATUS_LIST = CRM_STATUS_LIST.map(status => (
+  status.key === 'pendiente_contacto' ? { ...status, label: 'Investigación' } : status
+));
 
 function daysSince(dateStr) {
   if (!dateStr) return null;

@@ -12,7 +12,7 @@ import VolumeEditor from '../components/VolumeEditor';
 import { ChannelReassign, BulkReassignModal } from '../components/ChannelReassign';
 import AddressFields from '../components/AddressFields';
 import { useChannelTypes } from '../hooks/useChannelTypes';
-import { validatePhone, validateEmail, validateCIF } from '../lib/validators';
+import { normalizePhone, validatePhone, validateEmail, validateCIF } from '../lib/validators';
 import {
   STATUS_CONFIG, PIPELINE_CONFIG,
   CREATABLE_PIPELINE_STAGES,
@@ -281,6 +281,10 @@ function ChannelDetail({ channelId, onBack, types, typeMap }) {
       setEditError('El nombre es obligatorio');
       return;
     }
+    if (editForm.phone !== (channel.phone || '') && !validatePhone(editForm.phone).valid) {
+      setEditError(validatePhone(editForm.phone).error);
+      return;
+    }
     setSaving(true);
     setEditError('');
     try {
@@ -292,7 +296,7 @@ function ChannelDetail({ channelId, onBack, types, typeMap }) {
           name: editForm.name.trim(),
           channel_type: editForm.channel_type,
           contact_name: editForm.contact_name || null,
-          phone: editForm.phone || null,
+          phone: editForm.phone === (channel.phone || '') ? (channel.phone || null) : (normalizePhone(editForm.phone) || null),
           email: editForm.email || null,
           cif: editForm.cif || null,
           website: editForm.website || null,
@@ -561,7 +565,7 @@ function ChannelDetail({ channelId, onBack, types, typeMap }) {
                 </div>
               )}
               {channel.phone && (
-                <a href={`tel:${channel.phone}`} className="flex items-center gap-2.5 text-sm">
+                <a href={`tel:${normalizePhone(channel.phone)}`} className="flex items-center gap-2.5 text-sm">
                   <Phone size={14} className="text-text-muted flex-shrink-0" />
                   <span className="text-brand-400">{channel.phone}</span>
                 </a>
@@ -725,7 +729,7 @@ function NewChannelForm({ onBack, onSaved, types }) {
     try {
       const { data, error: insertError } = await supabase.from('channels').insert({
         name: form.name.trim(), contact_name: form.contact_name || null,
-        phone: form.phone || null, email: form.email || null,
+        phone: normalizePhone(form.phone) || null, email: form.email || null,
         cif: form.cif || null, website: form.website || null,
         google_rating: form.google_rating && form.google_rating !== 'no_tiene' ? parseFloat(form.google_rating) : null,
         lead_source: form.lead_source?.length > 0 ? form.lead_source : null,

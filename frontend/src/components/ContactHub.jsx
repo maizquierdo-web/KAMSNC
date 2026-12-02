@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { normalizePhone } from '../lib/validators';
 import { useAuthContext } from './AuthProvider';
 import {
   Phone, Mail, MessageCircle, Linkedin, Users, Calendar,
@@ -133,7 +134,7 @@ export default function ContactHub({ channel }) {
     return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   }
 
-  const phoneNumber = channel?.phone?.replace(/\s/g, '');
+  const phoneNumber = normalizePhone(channel?.phone);
   const whatsappNumber = phoneNumber?.replace('+', '');
 
   if (loading) {

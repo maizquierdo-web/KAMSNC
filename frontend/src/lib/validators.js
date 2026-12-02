@@ -3,19 +3,27 @@
  */
 
 /**
- * Valida teléfono español.
- * Acepta: +34XXXXXXXXX, 34XXXXXXXXX, 6XXXXXXXX, 7XXXXXXXX, 9XXXXXXXX
- * Con o sin espacios/guiones
+ * Normaliza teléfonos españoles e internacionales para almacenamiento y enlaces.
+ * Los números extranjeros deben incluir prefijo + o 00.
  */
+export function normalizePhone(phone) {
+  const cleaned = String(phone ?? '').replace(/[\s\-().]/g, '');
+  if (!cleaned) return '';
+  if (cleaned.startsWith('00')) return '+' + cleaned.slice(2);
+  if (/^[6789]\d{8}$/.test(cleaned)) return '+34' + cleaned;
+  if (/^34[6789]\d{8}$/.test(cleaned)) return '+' + cleaned;
+  return cleaned;
+}
+
 export function validatePhone(phone) {
-  if (!phone) return { valid: true, error: '' }; // opcional
-  const cleaned = phone.replace(/[\s\-\(\)\.]/g, '');
-  // Acepta +34 o 34 seguido de 9 dígitos, o directamente 9 dígitos empezando por 6, 7 o 9
-  const regex = /^(\+?34)?[679]\d{8}$/;
-  if (!regex.test(cleaned)) {
-    return { valid: false, error: 'Formato inválido. Ej: 612345678, +34612345678' };
-  }
-  return { valid: true, error: '' };
+  if (!String(phone ?? '').trim()) return { valid: true, error: '' };
+  const normalized = normalizePhone(phone);
+  const valid = /^\+34/.test(normalized)
+    ? /^\+34[6789]\d{8}$/.test(normalized)
+    : /^\+[1-9]\d{6,14}$/.test(normalized);
+  return valid
+    ? { valid: true, error: '' }
+    : { valid: false, error: 'Teléfono inválido. Ej: 612345678, +33 6 12 34 56 78. Para números extranjeros incluye el prefijo internacional.' };
 }
 
 /**

@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
   AlertCircle, ArrowLeft, Check, ChevronRight, Database, Download,
-  Loader2, Plus, Sparkles, X,
+  Loader2, Plus, Sparkles, Upload, X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { extractMeetingDocumentText } from '../lib/meetingDocumentText';
 import { useAuthContext } from './AuthProvider';
 import BenchmarkAnalysisView from './BenchmarkAnalysisView';
 import {
   BENCHMARK_DOMAINS, BENCHMARK_SECTIONS, BENCHMARK_SUBDOMAINS,
-  classifyBenchmarkContribution, saveBenchmarkCandidate,
+  classifyBenchmarkContribution, detectBenchmarkCandidate, saveBenchmarkCandidate,
 } from '../lib/benchmarkCapture';
 
 const DOMAIN_LABELS = Object.fromEntries(BENCHMARK_DOMAINS.map(option => [option.value, option.label]));
@@ -24,6 +25,7 @@ function formatDate(value) {
 
 function sourceLabel(source) {
   if (!source) return 'Origen no disponible';
+  if (source.source_type === 'document' && source.title) return `Documento · ${source.title}`;
   if (source.source_type === 'manual') {
     return 'Aportación directa del KAM';
   }
@@ -41,6 +43,8 @@ export default function BenchmarkPanel({ open, onClose }) {
   const [entries, setEntries] = useState([]);
   const [rawContent, setRawContent] = useState('');
   const [draft, setDraft] = useState(null);
+  const [documentName, setDocumentName] = useState('');
+  const [readingDocument, setReadingDocument] = useState(false);
   const [loadingEntries, setLoadingEntries] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -122,6 +126,7 @@ export default function BenchmarkPanel({ open, onClose }) {
 
   function startContribution() {
     setRawContent('');
+    setDocumentName('');
     setDraft(null);
     setError('');
     setNotice('');
@@ -131,16 +136,55 @@ export default function BenchmarkPanel({ open, onClose }) {
   function returnToList() {
     setMode('list');
     setRawContent('');
+    setDocumentName('');
     setDraft(null);
     setError('');
   }
 
+  async function readDocument(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    if (file.size > 15 * 1024 * 1024) {
+      setError('El documento supera el límite de 15 MB.');
+      return;
+    }
+    setReadingDocument(true);
+    try {
+      const { text, supported } = await extractMeetingDocumentText(file);
+      if (!supported) {
+        setError('Usa un archivo PDF, Word (.docx), Excel, CSV, TXT o Markdown.');
+        return;
+      }
+      if (!text.trim()) {
+        setError('El archivo no contiene texto legible. Si es un escaneo, aplica OCR antes de subirlo.');
+        return;
+      }
+      setRawContent(text);
+      setDocumentName(file.name);
+    } catch (readError) {
+      console.error('Error leyendo documento de Benchmark:', readError);
+      setError('No se pudo leer el documento. Comprueba que se abre correctamente y que no está protegido.');
+    } finally {
+      setReadingDocument(false);
+    }
+  }
+
   async function analyzeContribution() {
-    if (rawContent.trim().length < 15 || analyzing) return;
+    if (rawContent.trim().length < (documentName ? 20 : 15) || analyzing || readingDocument) return;
     setAnalyzing(true);
     setError('');
     try {
-      setDraft(await classifyBenchmarkContribution(rawContent, { benchmarkProfile: profile?.benchmark_profile }));
+      const options = { benchmarkProfile: profile?.benchmark_profile };
+      const candidate = documentName
+        ? await detectBenchmarkCandidate(rawContent, options)
+        : await classifyBenchmarkContribution(rawContent, options);
+      if (!candidate) {
+        setError('No se ha encontrado información de mercado para proponer. Puedes ajustar el texto y volver a analizarlo.');
+        return;
+      }
+      setDraft(candidate);
       setMode('review');
     } catch (analysisError) {
       console.error('Error estructurando aportación:', analysisError);
@@ -168,10 +212,13 @@ export default function BenchmarkPanel({ open, onClose }) {
     setSaving(true);
     setError('');
     try {
-      await saveBenchmarkCandidate({ rawContent, draft, sourceType: 'manual' });
+      await saveBenchmarkCandidate({
+        rawContent, draft, sourceType: documentName ? 'document' : 'manual', title: documentName || null,
+      });
       setNotice('Información incorporada a la memoria colectiva.');
       setMode('list');
       setRawContent('');
+      setDocumentName('');
       setDraft(null);
       await loadEntries();
     } catch (saveError) {
@@ -272,15 +319,28 @@ export default function BenchmarkPanel({ open, onClose }) {
 
         {mode === 'compose' && (
           <div className="flex-1 overflow-y-auto p-4">
-            <button onClick={returnToList} className="mb-4 flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={14} /> Volver</button>
+            <button onClick={returnToList} disabled={readingDocument || analyzing} className="mb-4 flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={14} /> Volver</button>
             <h3 className="text-lg font-extrabold text-slate-800">¿Qué has sabido del mercado?</h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">Escríbelo con naturalidad. Incluye quién lo hace, qué ofrece y cualquier condición relevante que conozcas.</p>
-            <textarea value={rawContent} onChange={event => setRawContent(event.target.value)} rows={10}
+            <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-teal-200 bg-white px-3 py-2 text-xs font-bold text-teal-700 focus-within:ring-2 focus-within:ring-teal-500">
+              <Upload size={15} /> {readingDocument ? 'Leyendo documento…' : 'Subir documento'}
+              <input type="file" className="sr-only" accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.md"
+                disabled={readingDocument || analyzing} onChange={readDocument} />
+            </label>
+            <p className="mt-1 text-[10px] text-slate-500">PDF con texto, Word (.docx), Excel, CSV, TXT o Markdown. Hasta 15 MB. Se leen hasta 16.000 caracteres.</p>
+            {documentName && (
+              <div className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-600">
+                <span className="break-all">{documentName}</span>
+                <button type="button" disabled={readingDocument || analyzing} onClick={() => { setDocumentName(''); setRawContent(''); setError(''); }}
+                  className="shrink-0 rounded px-2 py-1 font-semibold text-slate-600 hover:bg-slate-100">Quitar</button>
+              </div>
+            )}
+            <textarea aria-label={documentName ? 'Texto extraído del documento' : 'Información de mercado'} disabled={readingDocument || analyzing} value={rawContent} onChange={event => setRawContent(event.target.value)} rows={10}
               placeholder="Ejemplo: Un colaborador nos indica que Competidor X está anticipando parte del pago de los CAEs…"
               className="mt-4 w-full resize-none rounded-xl border border-surface-3 bg-white p-3 text-sm leading-relaxed text-slate-700 placeholder:text-slate-400 focus:border-teal-400 focus:outline-none" />
-            <div className="mt-2 text-right text-[10px] text-slate-400">Mínimo 15 caracteres</div>
+            <div className="mt-2 text-right text-[10px] text-slate-400">Mínimo {documentName ? 20 : 15} caracteres</div>
             {error && <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-600">{error}</div>}
-            <button onClick={analyzeContribution} disabled={rawContent.trim().length < 15 || analyzing}
+            <button onClick={analyzeContribution} disabled={rawContent.trim().length < (documentName ? 20 : 15) || analyzing || readingDocument}
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 text-sm font-bold text-white hover:bg-teal-700 disabled:opacity-40">
               {analyzing ? <><Loader2 size={16} className="animate-spin" /> Estructurando…</> : <><Sparkles size={16} /> Revisar antes de incorporar</>}
             </button>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  AlertCircle, ArrowLeft, Check, ChevronRight, Database,
+  AlertCircle, ArrowLeft, Check, ChevronRight, Database, Download,
   Loader2, Plus, Sparkles, X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -44,13 +44,16 @@ export default function BenchmarkPanel({ open, onClose }) {
   const [loadingEntries, setLoadingEntries] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
     if (!open) return;
+    setExportError('');
     loadEntries();
-  }, [open]);
+  }, [open, profile?.id]);
 
   async function loadEntries() {
     setLoadingEntries(true);
@@ -79,10 +82,41 @@ export default function BenchmarkPanel({ open, onClose }) {
         } : null,
       })));
     } catch (queryError) {
+      setEntries([]);
       console.error('Error cargando Benchmark:', queryError);
       setError('No se pudo cargar la memoria de Benchmark. Comprueba que la migración esté aplicada.');
     } finally {
       setLoadingEntries(false);
+    }
+  }
+
+  async function exportBenchmark() {
+    if (loadingEntries || exporting || !entries.length) return;
+    setExporting(true);
+    setExportError('');
+    try {
+      const XLSX = await import('xlsx');
+      const rows = entries.map(entry => ({
+        'Fecha de incorporación': formatDate(entry.created_at),
+        Dominio: DOMAIN_LABELS[entry.domain] ?? entry.domain,
+        Modelo: SUBDOMAIN_LABELS[entry.subdomain] ?? entry.subdomain,
+        Categoría: SECTION_LABELS[entry.section] ?? entry.section,
+        'Competidor u operador': entry.benchmark_competitors?.name ?? '',
+        'Información de mercado': entry.statement,
+        'Posible implicación': entry.implication ?? '',
+        Origen: sourceLabel(entry.benchmark_sources),
+      }));
+      const worksheet = XLSX.utils.json_to_sheet(rows);
+      worksheet['!cols'] = [23, 24, 24, 28, 28, 75, 65, 50].map(wch => ({ wch }));
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Benchmark');
+      const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+      XLSX.writeFile(workbook, `benchmark_${today}.xlsx`);
+    } catch (downloadError) {
+      console.error('Error exportando Benchmark:', downloadError);
+      setExportError('No se pudo descargar el Excel. Vuelve a intentarlo.');
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -169,10 +203,19 @@ export default function BenchmarkPanel({ open, onClose }) {
         </div>
 
         {['analyze', 'list'].includes(mode) && (
-          <div className="flex border-b border-surface-3 bg-white px-4">
+          <div className="flex flex-wrap items-center border-b border-surface-3 bg-white px-4">
             <button onClick={() => { setMode('analyze'); setError(''); }} className={`border-b-2 px-3 py-3 text-xs font-bold ${mode === 'analyze' ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-400'}`}>Analizar</button>
             <button onClick={() => { setMode('list'); setError(''); }} className={`border-b-2 px-3 py-3 text-xs font-bold ${mode === 'list' ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-400'}`}>Memoria <span className="ml-1 font-normal">{entries.length}</span></button>
+            <button type="button" onClick={exportBenchmark} disabled={loadingEntries || exporting || !entries.length}
+              title="Descargar las aportaciones de la memoria en Excel"
+              className="ml-auto flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50 disabled:opacity-40">
+              {exporting ? <><Loader2 size={14} className="animate-spin" /> Preparando…</> : <><Download size={14} /> Extraer Excel</>}
+            </button>
           </div>
+        )}
+
+        {['analyze', 'list'].includes(mode) && exportError && (
+          <p role="alert" className="border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-600">{exportError}</p>
         )}
 
         {mode === 'analyze' && <BenchmarkAnalysisView entries={entries} loadingEntries={loadingEntries} onContribute={startContribution} />}

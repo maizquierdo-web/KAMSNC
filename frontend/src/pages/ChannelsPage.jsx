@@ -11,6 +11,7 @@ import ChannelClassification from '../components/ChannelClassification';
 import ClassificationSelector from '../components/ClassificationSelector';
 import CompanyAnalysis from '../components/CompanyAnalysis';
 import ActivityTimeline from '../components/ActivityTimeline';
+import ChannelCaesDevelopment from '../components/ChannelCaesDevelopment';
 import ChannelActivitySummary from '../components/ChannelActivitySummary';
 import ChannelOnboardingDetails from '../components/ChannelOnboardingDetails';
 import ChannelCaesActiveDetails from '../components/ChannelCaesActiveDetails';
@@ -277,10 +278,14 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
   const [activityRefreshKey, setActivityRefreshKey] = useState(0);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [hunterOpen, setHunterOpen] = useState(false);
+  const [detailView, setDetailView] = useState('summary');
+  const [developmentOpened, setDevelopmentOpened] = useState(false);
 
   useEffect(() => {
     setAnerrEditing(false);
     setAnerrError('');
+    setDetailView('summary');
+    setDevelopmentOpened(false);
     loadChannel();
   }, [channelId]);
 
@@ -527,6 +532,13 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
   ) || channel.channel_type?.trim().toLowerCase().includes('cae')
     || Boolean(channel.potencial_caes);
 
+  const activeView = !isCaesChannel && detailView === 'development' ? 'summary' : detailView;
+  const detailViews = [
+    ['summary', 'Resumen'],
+    ['activity', 'Actividad y actas'],
+    ...(isCaesChannel ? [['development', 'Desarrollo CAEs']] : []),
+  ];
+
   return (
     <div className={`grid items-start gap-4 ${copilotOpen || hunterOpen ? 'lg:grid-cols-[minmax(0,1fr)_380px]' : 'grid-cols-1'}`}>
       <div className="min-w-0">
@@ -715,10 +727,7 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
           </div>
         ) : (
           <>
-            <div className="mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 sm:flex sm:gap-3">
-              <div className={`row-span-2 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-base font-extrabold sm:h-12 sm:w-12 sm:text-lg ${status.bg} ${status.text}`}>
-                {channel.name.charAt(0)}
-              </div>
+            <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:flex sm:gap-3">
               <div className="min-w-0 flex-1">
                 <h2 className="break-words text-base font-extrabold leading-tight tracking-tight sm:text-lg">{channel.name}</h2>
                 <div className="flex flex-wrap items-center gap-2 mt-1">
@@ -746,17 +755,17 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
                 </div>
               </div>
               <button type="button" disabled={hunterOpen} onClick={() => setCopilotOpen(true)}
-                className="col-span-2 col-start-2 row-start-2 flex w-fit max-w-full flex-shrink-0 items-center gap-1 rounded-lg border border-navy-100 bg-navy-50 px-2 py-1.5 text-[10px] font-bold leading-none text-navy-700 transition-colors hover:border-navy-200 hover:bg-navy-100 sm:ml-auto sm:gap-1.5 sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs [&>svg]:text-navy-500">
+                className="col-span-2 col-start-1 row-start-2 flex w-fit max-w-full flex-shrink-0 items-center gap-1 rounded-lg border border-navy-100 bg-navy-50 px-2 py-1.5 text-[10px] font-bold leading-none text-navy-700 transition-colors hover:border-navy-200 hover:bg-navy-100 sm:ml-auto sm:gap-1.5 sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs [&>svg]:text-navy-500">
                 <Sparkles className="h-3 w-3 flex-shrink-0 sm:h-3.5 sm:w-3.5" /> <span className="truncate">Explícame esta cuenta</span>
               </button>
               <button type="button" onClick={startEdit} aria-label="Editar canal"
-                className="col-start-3 row-start-1 flex-shrink-0 rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary sm:p-2">
+                className="col-start-2 row-start-1 flex-shrink-0 rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary sm:p-2">
                 <Edit3 size={16} />
               </button>
             </div>
 
             {(channel.potencial_caes || channel.potencial_energia || channel.comunidad_autonoma) && (
-              <div className="bg-brand-500/5 border border-brand-500/15 rounded-xl p-3 mb-3 space-y-1.5">
+              <div className="border-t border-surface-3 pt-2 mb-2 space-y-1.5">
                 {channel.comunidad_autonoma && (
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-text-muted w-20 flex-shrink-0">CCAA</span>
@@ -806,6 +815,8 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
               </div>
             )}
 
+            <details className="mt-2 border-t border-surface-3 pt-2">
+              <summary className="cursor-pointer text-xs font-semibold text-text-secondary">Contacto y datos del canal</summary>
             <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
               {channel.contact_name && (
                 <div className="flex items-center gap-2.5 text-sm">
@@ -879,6 +890,8 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
               </div>
             )}
 
+            </details>
+
             {channel.rejection_reason && ['rechazado', 'cierre_sin_acuerdo'].includes(channel.status) && (
               <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
                 <div className="text-[10px] font-bold text-red-400 uppercase tracking-wider mb-1">Motivo de descarte</div>
@@ -888,20 +901,43 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
           </>
         )}
 
-        <ChannelActivitySummary channel={channel} isCaes={isCaesChannel} refreshKey={activityRefreshKey} onReassigned={(kamId) => {
-          setChannel(prev => ({ ...prev, assigned_to: kamId }));
-        }} onActivityChange={() => setActivityRefreshKey(key => key + 1)} />
       </div>
 
-      <NextBestActionCard channel={channel} refreshKey={activityRefreshKey} />
+      <nav aria-label="Secciones de la ficha" className="mb-3 flex flex-wrap gap-x-4 border-b border-surface-3">
+        {detailViews.map(([view, label]) => (
+          <button key={view} type="button" disabled={editMode} aria-pressed={view === activeView}
+            onClick={() => {
+              setDetailView(view);
+              if (view === 'development') setDevelopmentOpened(true);
+            }}
+            className={`border-b-2 px-1 py-2.5 text-xs font-bold disabled:opacity-50 ${view === activeView ? 'border-navy-600 text-navy-700' : 'border-transparent text-text-secondary'}`}>
+            {label}
+          </button>
+        ))}
+      </nav>
 
-      <div id="channel-activity" className="mb-3 scroll-mt-20">
-        <ActivityTimeline channel={channel} refreshKey={activityRefreshKey} onActivityChange={() => setActivityRefreshKey(key => key + 1)} />
+      {developmentOpened && isCaesChannel && (
+        <div hidden={activeView !== 'development'}>
+          <ChannelCaesDevelopment key={channelId} channelId={channelId} />
+        </div>
+      )}
+
+      <div hidden={activeView !== 'activity'}>
+        <div id="channel-activity" className="mb-3 scroll-mt-20">
+          <ActivityTimeline channel={channel} refreshKey={activityRefreshKey} onActivityChange={() => setActivityRefreshKey(key => key + 1)} />
+        </div>
+        <div className="mb-3 [&>div]:mb-0">
+          <MeetingMinutes channelId={channelId} onChange={() => setActivityRefreshKey(key => key + 1)} />
+        </div>
       </div>
 
-      <div className="mb-3 [&>div]:mb-0">
-        <MeetingMinutes channelId={channelId} onChange={() => setActivityRefreshKey(key => key + 1)} />
-      </div>
+      <div hidden={activeView !== 'summary'}>
+        <div className="mb-3 rounded-xl border border-surface-3 bg-white p-3.5">
+          <ChannelActivitySummary channel={channel} isCaes={isCaesChannel} refreshKey={activityRefreshKey} onReassigned={(kamId) => {
+            setChannel(prev => ({ ...prev, assigned_to: kamId }));
+          }} onActivityChange={() => setActivityRefreshKey(key => key + 1)} />
+        </div>
+        <NextBestActionCard channel={channel} refreshKey={activityRefreshKey} />
 
       {channel.pipeline_stage === 'onboarding' && (
         <ChannelOnboardingDetails channel={channel}
@@ -918,7 +954,9 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
           onUpdate={changes => setChannel(current => ({ ...current, ...changes }))} />
       )}
 
-      <div className="mb-3">
+      <details className="mb-3 rounded-xl border border-surface-3 bg-white p-3.5">
+        <summary className="cursor-pointer text-sm font-bold text-text-primary">Clasificación, análisis y herramientas</summary>
+      <div className="mt-3 mb-3">
         <ChannelClassification
           key={`${channelId}-${classificationRefreshKey}`}
           channelId={channelId}
@@ -929,10 +967,6 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
 
       <div className="mb-3">
         <CompanyAnalysis channel={channel} onChannelUpdate={setChannel} />
-      </div>
-
-      <div id="channel-business-case" className="mb-3 scroll-mt-20">
-        <BusinessCase channelId={channelId} />
       </div>
 
       <section id="channel-hunter-canvas" className="mb-3 scroll-mt-20 rounded-xl border border-surface-3 bg-white p-3.5">
@@ -954,8 +988,15 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
         <PreVisitBrief channelId={channelId} channelName={channel.name} />
       </div>
 
+      </details>
+
+      <div id="channel-business-case" className="mb-3 scroll-mt-20">
+        <BusinessCase channelId={channelId} />
+      </div>
+
       <div className="mb-3">
         <VolumeEditor channel={channel} onChannelUpdate={setChannel} />
+      </div>
       </div>
       </div>
 

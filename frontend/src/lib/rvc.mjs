@@ -12,10 +12,10 @@ export function semesterRange(offset = 0, now = new Date()) {
 }
 
 // Stop only on an empty page: an API cap smaller than pageSize must not truncate data.
-export async function fetchAllRows(queryFactory, pageSize = 500) {
+export async function fetchAllRows(queryFactory, pageSize = 500, orderColumn = 'id') {
   const rows = [];
   for (;;) {
-    const { data, error } = await queryFactory().order('id', { ascending: true }).range(rows.length, rows.length + pageSize - 1);
+    const { data, error } = await queryFactory().order(orderColumn, { ascending: true }).range(rows.length, rows.length + pageSize - 1);
     if (error) throw error;
     if (!data?.length) return rows;
     rows.push(...data);

@@ -17,6 +17,7 @@ import ExportPage from './pages/ExportPage';
 import WeeklyReportPage from './pages/WeeklyReportPage';
 import UserAdminPage from './pages/UserAdminPage';
 import RvcPage from './pages/RvcPage';
+import CaesTrackingPage from './pages/CaesTrackingPage';
 
 initOfflineSync();
 
@@ -55,6 +56,7 @@ export default function App() {
               <Route path="/export" element={<ExportPage />} />
               <Route path="/report" element={<WeeklyReportPage />} />
               <Route path="/rvc" element={<RvcPage />} />
+              <Route path="/seguimiento-caes" element={<CaesTrackingPage />} />
             </Route>
             <Route
               path="/dashboard"

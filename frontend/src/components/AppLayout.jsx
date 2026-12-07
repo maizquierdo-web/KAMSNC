@@ -219,8 +219,8 @@ export function AppLayout() {
         <button onClick={() => navigate('/home')} className="flex items-center gap-2.5 hover:opacity-80 transition-opacity">
           <img src={NATURGY_LOGO} alt="Naturgy" className="h-[18px] opacity-60"
             onError={(e) => { e.target.style.display = 'none'; }} />
-          <div className="w-px h-4 bg-surface-3" />
-          <span className="font-bold text-sm text-text-primary tracking-tight">CRM para KAMs</span>
+          <div className="hidden h-4 w-px bg-surface-3 sm:block" />
+          <span className="hidden font-bold text-sm text-text-primary tracking-tight sm:inline">CRM para KAMs</span>
         </button>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -240,6 +240,15 @@ export function AppLayout() {
             <Download size={14} />
             <span className="hidden sm:inline text-xs font-semibold">Extraer</span>
           </button>
+
+          <NavLink to="/seguimiento-caes"
+            onClick={() => { setShowAssistant(false); setShowBenchmark(false); }}
+            title="Seguimiento CAEs 2027"
+            aria-label="Seguimiento CAEs 2027"
+            className={({ isActive }) => `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-navy-200 text-xs font-semibold transition-colors sm:h-auto sm:w-auto sm:gap-1.5 sm:px-3 sm:py-2 ${isActive ? 'bg-navy-700 text-white' : 'bg-navy-50 text-navy-700 hover:bg-navy-100'}`}>
+            <BarChart3 size={14} />
+            <span className="hidden whitespace-nowrap sm:inline">Seguimiento CAEs</span>
+          </NavLink>
 
           {/* Shared market benchmark */}
           <button onClick={() => { setShowBenchmark(previous => !previous); setShowAssistant(false); }}
@@ -294,10 +303,6 @@ export function AppLayout() {
                       👤 Administrar usuarios
                     </NavLink>
                   )}
-                  <NavLink to="/seguimiento-caes" onClick={() => setShowMenu(false)}
-                    className="block px-4 py-2.5 text-sm text-text-secondary hover:bg-surface-1 hover:text-text-primary">
-                    Seguimiento CAEs
-                  </NavLink>
                   <NavLink to="/rvc" onClick={() => setShowMenu(false)}
                     className="block px-4 py-2.5 text-sm text-text-secondary hover:bg-surface-1 hover:text-text-primary">
                     📈 RVC

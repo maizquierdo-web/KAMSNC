@@ -8,9 +8,7 @@ const inputClass = 'mt-1 w-full rounded-lg border border-surface-3 bg-white px-3
 const volume = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 });
 
 export default function ChannelCaesDevelopment({ channelId }) {
-  const [year, setYear] = useState(() => Number(new Intl.DateTimeFormat('es-ES', {
-    year: 'numeric', timeZone: 'Europe/Madrid',
-  }).format(new Date())));
+  const [year, setYear] = useState(2027);
   const [quarter, setQuarter] = useState(1);
   const [annual, setAnnual] = useState(null);
   const [annualDraft, setAnnualDraft] = useState('');
@@ -132,17 +130,20 @@ export default function ChannelCaesDevelopment({ channelId }) {
     },
   });
   const annualDirty = annualDraft !== String(annual ?? '');
-  const yearOptions = Array.from({ length: 2100 - 2023 + 1 }, (_, index) => 2023 + index);
   return (
     <section className="rounded-xl border border-surface-3 bg-white p-3.5 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-text-primary">Desarrollo CAEs</h2>
-        <label className="flex items-center gap-2 text-xs font-semibold">Año
-          <select className="rounded-lg border border-surface-3 bg-white px-2 py-1.5" value={year}
-            disabled={saving || dirty || annualSaving || annualDirty} onChange={event => setYear(Number(event.target.value))}>
-            {yearOptions.map(value => <option key={value}>{value}</option>)}
-          </select>
-        </label>
+        <div role="group" aria-label="Año de seguimiento" className="flex gap-1 rounded-lg border border-surface-3 p-1">
+          {[2026, 2027].map(value => (
+            <button type="button" key={value} aria-pressed={year === value}
+              disabled={value !== year && (saving || dirty || annualSaving || annualDirty)}
+              onClick={() => setYear(value)}
+              className={`rounded-md px-3 py-1.5 text-xs font-bold disabled:opacity-40 ${year === value ? 'bg-navy-700 text-white' : 'text-text-secondary hover:bg-surface-1'}`}>
+              {value}
+            </button>
+          ))}
+        </div>
       </div>
       {loading && <p role="status" className="text-sm text-text-secondary">Cargando desarrollo CAEs…</p>}
       {loadError && <p role="alert" className="text-sm text-red-600">

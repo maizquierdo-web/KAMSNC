@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuthContext } from './AuthProvider';
 import { FileText, Plus, Trash2, Upload, X, Loader2, Calendar, Users, ChevronDown } from 'lucide-react';
+import MeetingDocumentDownload from './MeetingDocumentDownload';
 import BenchmarkCandidateModal from './BenchmarkCandidateModal';
 import { detectBenchmarkCandidate } from '../lib/benchmarkCapture';
 import { extractMeetingDocumentText } from '../lib/meetingDocumentText';
@@ -45,16 +46,18 @@ export default function MeetingMinutes({ channelId, onChange }) {
     try {
       let file_url = null, file_name = null, file_size = null, file_type = null;
       let documentText = '';
-      let unsupportedDocument = false;
+      let documentReadNotice = '';
 
       if (file) {
         try {
           const extracted = await extractMeetingDocumentText(file);
           documentText = extracted.text;
-          unsupportedDocument = !extracted.supported;
+          documentReadNotice = !extracted.supported
+            ? 'Este formato no admite lectura automática.'
+            : !documentText.trim() ? 'El adjunto no contiene texto legible.' : '';
         } catch (extractionError) {
           console.warn('No se pudo extraer el texto del acta adjunta:', extractionError);
-          unsupportedDocument = true;
+          documentReadNotice = 'No se pudo leer el adjunto automáticamente.';
         }
       }
 
@@ -118,8 +121,8 @@ export default function MeetingMinutes({ channelId, onChange }) {
           console.warn('El acta se guardó, pero no pudo analizarse para Benchmark:', benchmarkError);
           setBenchmarkNotice('Acta guardada. No se pudo revisar automáticamente su aportación al Benchmark.');
         }
-      } else if (unsupportedDocument) {
-        setBenchmarkNotice('Acta guardada. Este formato no permite leer el contenido; añade un resumen para analizarlo en Benchmark.');
+      } else if (documentReadNotice) {
+        setBenchmarkNotice(`Acta guardada. ${documentReadNotice} Puedes añadir un resumen para analizarlo en Benchmark.`);
       }
     } catch (err) {
       setError(err.message || 'Error al guardar el acta');
@@ -275,12 +278,11 @@ export default function MeetingMinutes({ channelId, onChange }) {
                         <p className="text-[11px] text-text-secondary mt-1 whitespace-pre-line">{m.notes}</p>
                       )}
                       {m.file_url && (
-                        <a href={m.file_url} target="_blank" rel="noopener noreferrer"
+                        <MeetingDocumentDownload url={m.file_url} name={m.file_name}
                           className="inline-flex items-center gap-1.5 mt-2 px-2.5 py-1.5 bg-brand-500/10 hover:bg-brand-500/20 text-brand-500 rounded-lg text-[11px] font-semibold transition-colors">
-                          <FileText size={12} />
                           {m.file_name || 'Documento adjunto'}
                           {m.file_size ? ` (${formatFileSize(m.file_size)})` : ''}
-                        </a>
+                        </MeetingDocumentDownload>
                       )}
                       <div className="text-[10px] text-text-muted mt-1.5">
                         Subido por {m.profiles?.full_name || 'desconocido'}

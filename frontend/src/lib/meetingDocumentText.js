@@ -53,7 +53,8 @@ export async function extractMeetingDocumentText(file) {
   }
 
   if (extension === 'docx') {
-    const mammoth = await import('mammoth/mammoth.browser');
+    const module = await import('mammoth/mammoth.browser.js');
+    const mammoth = module.default ?? module;
     const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
     return { text: structuredTextFromHtml(result.value), supported: true };
   }

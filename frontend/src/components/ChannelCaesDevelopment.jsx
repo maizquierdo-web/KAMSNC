@@ -12,6 +12,10 @@ export default function ChannelCaesDevelopment({ channelId }) {
     year: 'numeric', timeZone: 'Europe/Madrid',
   }).format(new Date())));
   const [quarter, setQuarter] = useState(1);
+  const [annual, setAnnual] = useState(null);
+  const [annualDraft, setAnnualDraft] = useState('');
+  const [annualMessage, setAnnualMessage] = useState(null);
+  const [annualSaving, setAnnualSaving] = useState(false);
   const [rows, setRows] = useState([]);
   const [form, setForm] = useState(emptyQuarter);
   const [loading, setLoading] = useState(true);
@@ -25,12 +29,18 @@ export default function ChannelCaesDevelopment({ channelId }) {
     setLoading(true);
     setLoadError(false);
     setMessage(null);
+    setAnnualMessage(null);
     async function load() {
       try {
-        const { data, error } = await supabase.from('channel_caes_development')
-          .select('*').eq('channel_id', channelId).eq('year', year);
+        const [{ data, error }, annualResult] = await Promise.all([
+          supabase.from('channel_caes_development').select('*').eq('channel_id', channelId).eq('year', year),
+          supabase.from('channel_caes_annual_commitments').select('committed_mwh').eq('channel_id', channelId).eq('year', year).maybeSingle(),
+        ]);
         if (!current) return;
-        if (error) throw error;
+        if (error || annualResult.error) throw error || annualResult.error;
+        const commitment = annualResult.data?.committed_mwh ?? null;
+        setAnnual(commitment);
+        setAnnualDraft(commitment == null ? '' : String(commitment));
         setRows(data);
         setQuarter(1);
         setForm(data.find(row => row.quarter === 1) ?? emptyQuarter);
@@ -43,6 +53,33 @@ export default function ChannelCaesDevelopment({ channelId }) {
     load();
     return () => { current = false; };
   }, [channelId, year, reload]);
+
+  async function saveAnnual(event) {
+    event.preventDefault();
+    if (annualSaving || loading || loadError || annualDraft === '') return;
+    setAnnualSaving(true);
+    setAnnualMessage(null);
+    const committed_mwh = Number(annualDraft);
+    try {
+      const table = supabase.from('channel_caes_annual_commitments');
+      const write = annual == null
+        ? table.insert({ channel_id: channelId, year, committed_mwh })
+        : table.update({ committed_mwh }).eq('channel_id', channelId).eq('year', year).eq('committed_mwh', annual);
+      const { data, error } = await write.select('committed_mwh').maybeSingle();
+      if (error?.code === '23505' || (!error && !data)) {
+        setAnnualMessage({ error: true, text: 'El compromiso ha cambiado o ya no tienes permiso. Reabre la ficha antes de guardar.' });
+        return;
+      }
+      if (error) throw error;
+      setAnnual(data.committed_mwh);
+      setAnnualDraft(String(data.committed_mwh));
+      setAnnualMessage({ text: 'Compromiso anual guardado.' });
+    } catch {
+      setAnnualMessage({ error: true, text: 'No se pudo guardar el compromiso anual. Vuelve a intentarlo.' });
+    } finally {
+      setAnnualSaving(false);
+    }
+  }
 
   function selectQuarter(value) {
     setQuarter(value);
@@ -94,14 +131,15 @@ export default function ChannelCaesDevelopment({ channelId }) {
       setMessage(null);
     },
   });
+  const annualDirty = annualDraft !== String(annual ?? '');
   const yearOptions = Array.from({ length: 2100 - 2023 + 1 }, (_, index) => 2023 + index);
   return (
     <section className="rounded-xl border border-surface-3 bg-white p-3.5 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-text-primary">Compromisos trimestrales</h2>
+        <h2 className="text-sm font-bold text-text-primary">Desarrollo CAEs</h2>
         <label className="flex items-center gap-2 text-xs font-semibold">Año
           <select className="rounded-lg border border-surface-3 bg-white px-2 py-1.5" value={year}
-            disabled={saving || dirty} onChange={event => setYear(Number(event.target.value))}>
+            disabled={saving || dirty || annualSaving || annualDirty} onChange={event => setYear(Number(event.target.value))}>
             {yearOptions.map(value => <option key={value}>{value}</option>)}
           </select>
         </label>
@@ -111,6 +149,26 @@ export default function ChannelCaesDevelopment({ channelId }) {
         No se pudo cargar el desarrollo CAEs. <button className="underline" onClick={() => setReload(key => key + 1)}>Reintentar</button>
       </p>}
       {!loading && !loadError && <>
+        <form onSubmit={saveAnnual} className="mb-5 border-b border-surface-3 pb-4">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-1 text-xs font-semibold">Compromiso anual {year} (MWh)
+              <input type="number" min="0" max="99999999999.999" step="0.001" className={inputClass}
+                value={annualDraft} disabled={annualSaving} onChange={event => {
+                  setAnnualDraft(event.target.value);
+                  setAnnualMessage(null);
+                }} />
+            </label>
+            <button type="submit" disabled={annualSaving || !annualDirty || annualDraft === ''}
+              className="rounded-lg bg-navy-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
+              {annualSaving ? 'Guardando…' : 'Guardar compromiso anual'}
+            </button>
+            {annualDirty && <button type="button" disabled={annualSaving} className="px-2 py-2 text-xs"
+              onClick={() => { setAnnualDraft(String(annual ?? '')); setAnnualMessage(null); }}>Cancelar</button>}
+          </div>
+          {annualMessage && <p role={annualMessage.error ? 'alert' : 'status'}
+            className={annualMessage.error ? 'mt-2 text-xs text-red-600' : 'mt-2 text-xs text-text-secondary'}>{annualMessage.text}</p>}
+        </form>
+        <h3 className="mb-2 text-sm font-bold">Compromisos trimestrales</h3>
         <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Trimestres">
           {[1, 2, 3, 4].map(value => {
             const amount = rows.find(row => row.quarter === value)?.committed_mwh;

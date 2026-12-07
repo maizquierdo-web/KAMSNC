@@ -1,3 +1,4 @@
+import { loadHunterPilot } from '../lib/hunterPilot.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowUp, FileText, Loader2, MessageSquareText, Sparkles, X } from 'lucide-react';
@@ -86,7 +87,12 @@ export default function HunterCanvasPanel({ open, onClose, channel }) {
     const current = session.current;
     setLoadingContext(true);
     try {
-      const loaded = await loadChannelAiContext(channel);
+      const [loaded, checks] = await Promise.all([
+        loadChannelAiContext(channel),
+        loadHunterPilot(supabase, channel).catch(() => null),
+      ]);
+      if (checks) loaded.context += '\n\nCHECKS DE CUALIFICACIÓN (piloto, no bloqueantes; contrasta los GAPs con las demás fuentes):\n' +
+        checks.map(check => `- ${check.label}: ${check.state}. ${check.evidence}`).join('\n');
       if (current !== session.current) return;
       // Shared factual contributions are already in loaded.context. This guided
       // dialogue must not display the account copilot's historical AI answers.

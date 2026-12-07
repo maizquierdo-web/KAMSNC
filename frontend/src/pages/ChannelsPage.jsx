@@ -1,3 +1,4 @@
+import HunterPilotChecks from '../components/HunterPilotChecks';
 import { pipelineRequirementsMessage } from '../lib/pipelineRequirements.mjs';
 import { useAnerrAccess } from '../lib/anerr';
 import { useState, useEffect } from 'react';
@@ -938,6 +939,8 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
           }} onActivityChange={() => setActivityRefreshKey(key => key + 1)} />
         </div>
         <NextBestActionCard channel={channel} refreshKey={activityRefreshKey} />
+        {['pendiente_contacto', 'en_desarrollo', 'en_evaluacion'].includes(channel.status) &&
+          <HunterPilotChecks key={channelId} channel={channel} refreshKey={activityRefreshKey} />}
 
       {channel.pipeline_stage === 'onboarding' && (
         <ChannelOnboardingDetails channel={channel}

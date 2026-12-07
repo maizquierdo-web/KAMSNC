@@ -101,6 +101,7 @@ function ChannelCard({ channel, onDragStart, stage, onClick, typeMap, showKam, d
   const daysInStage = daysSince(channel.pipeline_stage_changed_at || channel.updated_at);
   const lastVisitDays = channel.last_visit_at ? daysSince(channel.last_visit_at) : null;
   const isActive = channel.status === 'activo' || stage.key === 'active';
+  const unworked = channel.status === 'pendiente_contacto' && channel.has_activity === false;
   const isDragging = useRef(false);
   const classLabel = (classifications || []).map(c => c.canal_corto).join(', ');
 
@@ -109,12 +110,13 @@ function ChannelCard({ channel, onDragStart, stage, onClick, typeMap, showKam, d
       onDragStart={(e) => { isDragging.current = true; e.dataTransfer.setData('text/plain', channel.id); e.dataTransfer.effectAllowed = 'move'; onDragStart(channel.id); }}
       onDragEnd={() => { isDragging.current = false; }}
       onClick={() => { if (!isDragging.current) onClick(channel.id); }}
-      className="bg-[#ffffff] border rounded-xl p-2.5 cursor-pointer active:cursor-grabbing hover:shadow-md hover:border-opacity-80 transition-all group"
-      style={{ borderColor: isActive ? '#d7dde7' : stage.border }}>
+      className={`border rounded-xl p-2.5 cursor-pointer active:cursor-grabbing hover:shadow-md transition-all group ${unworked ? 'bg-amber-50' : 'bg-white'}`}
+      style={{ borderColor: unworked ? '#e5b755' : isActive ? '#d7dde7' : stage.border }}>
       <div className="flex items-start justify-between gap-1.5 mb-1">
         <div className="flex-1 min-w-0">
           <div className="text-xs font-semibold truncate group-hover:text-[#E87A1E] transition-colors">{channel.name}</div>
           <div className="text-[9px] text-[#5a6078] truncate">{classLabel || 'Sin clasificación'}</div>
+          {unworked && <span className="text-[10px] font-semibold text-amber-800">Sin actividad</span>}
         </div>
         <ChevronRight size={11} className="text-[#c5cbd6] group-hover:text-[#E87A1E] transition-colors flex-shrink-0 mt-0.5" />
       </div>
@@ -524,7 +526,13 @@ export default function PipelinePage() {
     try {
       let query = supabase
         .from('channels')
-        .select(`*, visits(checkin_at), profiles!channels_assigned_to_fkey(full_name, zone)`)
+        .select(`*, visits(checkin_at), profiles!channels_assigned_to_fkey(full_name, zone),
+          hunter_interactions:channel_interactions(id), hunter_minutes:channel_meetings(id),
+          hunter_planned:planned_visits(id), hunter_notes:channel_notes(id)`)
+        .limit(1, { referencedTable: 'hunter_interactions' })
+        .limit(1, { referencedTable: 'hunter_minutes' })
+        .limit(1, { referencedTable: 'hunter_planned' })
+        .limit(1, { referencedTable: 'hunter_notes' })
         .order('updated_at', { ascending: false });
 
       if (!isManager) query = query.eq('assigned_to', user.id);
@@ -537,7 +545,13 @@ export default function PipelinePage() {
         last_visit_at: ch.visits?.length > 0
           ? ch.visits.sort((a, b) => new Date(b.checkin_at) - new Date(a.checkin_at))[0].checkin_at
           : null,
+        has_activity: [ch.visits, ch.hunter_interactions, ch.hunter_minutes, ch.hunter_planned, ch.hunter_notes]
+          .some(rows => rows?.length > 0),
         visits: undefined,
+        hunter_interactions: undefined,
+        hunter_minutes: undefined,
+        hunter_planned: undefined,
+        hunter_notes: undefined,
       }));
 
       setChannels(enriched);

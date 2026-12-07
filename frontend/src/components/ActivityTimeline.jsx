@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuthContext } from './AuthProvider';
+import MeetingDocumentDownload from './MeetingDocumentDownload';
 import { ACTIVITY_VISUAL } from '../lib/crmConstants';
 import {
   Phone, Mail, MessageCircle, Linkedin, Users, Calendar,
   Loader2, Save, ChevronDown, Plus, X, Check,
-  ArrowUpRight, ArrowDownLeft, Clock, Trash2, MapPin, StickyNote, FileText, Download, ListFilter
+  ArrowUpRight, ArrowDownLeft, Clock, Trash2, MapPin, StickyNote, FileText, ListFilter
 } from 'lucide-react';
 
 const TYPE_CONFIG = {
@@ -631,10 +632,8 @@ export default function ActivityTimeline({ channel, onActivityChange, refreshKey
                           <div className="text-[10px] font-semibold text-text-primary truncate">{activity.fileName}</div>
                           <div className="text-[9px] text-text-muted">{formatFileSize(activity.fileSize)}</div>
                         </div>
-                        <a href={activity.fileUrl} target="_blank" rel="noopener noreferrer"
-                          className="p-1.5 bg-brand-500/10 hover:bg-brand-500/20 text-brand-500 rounded-lg transition-colors flex-shrink-0">
-                          <Download size={12} />
-                        </a>
+                        <MeetingDocumentDownload url={activity.fileUrl} name={activity.fileName}
+                          className="p-1.5 bg-brand-500/10 hover:bg-brand-500/20 text-brand-500 rounded-lg transition-colors flex-shrink-0" />
                       </div>
                     )}
                     {activity.nextSteps && (

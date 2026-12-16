@@ -1,6 +1,30 @@
 import { leadOriginGroups } from './leadSources.mjs';
 
 export async function loadHunterPilot(client, channel) {
+  const [checks, confirmations] = await Promise.all([
+    loadAutomaticChecks(client, channel),
+    client.from('hunter_check_confirmations').select('check_key, evidence')
+      .eq('channel_id', channel.id),
+  ]);
+  if (confirmations.error && confirmations.error.code !== 'PGRST205') {
+    throw new Error('No se pudieron consultar las confirmaciones del canal.');
+  }
+  const byKey = new Map((confirmations.data ?? []).map(row => [row.check_key, row]));
+  return checks.map(check => {
+    const confirmation = byKey.get(check.key);
+    return {
+      ...check,
+      confirmation,
+      canConfirm: !confirmations.error,
+      state: confirmation ? 'Confirmado' : check.state,
+      evidence: confirmation
+        ? ['Confirmación manual del equipo comercial.', confirmation.evidence].filter(Boolean).join(' ')
+        : check.evidence,
+    };
+  });
+}
+
+async function loadAutomaticChecks(client, channel) {
   const [interactions, minutes, visits] = await Promise.all([
     client.from('channel_interactions').select('created_at, planned_date, is_completed, interaction_type, notes')
       .eq('channel_id', channel.id).in('interaction_type', ['meeting', 'visit'])
@@ -29,18 +53,18 @@ export async function loadHunterPilot(client, channel) {
     knownDates.filter(day => day === firstMeeting).length === 1 && (!firstVisit || teamsDate < firstVisit));
 
   return [
-    { label: 'Contacto bilateral efectivo', state: hasMeeting ? 'Confirmado' : 'GAP', evidence: hasMeeting ? 'Reunión realizada o acta registrada.' : 'Confirma que hubo conversación o respuesta.' },
-    { label: 'Primera reunión realizada', state: hasMeeting ? 'Confirmado' : 'GAP', evidence: hasMeeting ? 'Actividad realizada o acta en la ficha.' : 'Registra la reunión cuando se celebre.' },
-    ...(pull ? [{ label: 'Primera reunión por Teams (Pull)', state: teamsFirst ? 'Confirmado' : 'GAP', evidence: teamsFirst ? 'Reunión de Teams confirmada en el historial.' : 'Comprueba la modalidad y el orden de las reuniones.' }] : []),
-    { label: 'Consulta al KAM de zona', state: 'GAP', evidence: 'Identifica al KAM y recoge el resultado de la consulta si todavía no consta.' },
-    { label: 'Encaje e interés por ambas partes', state: 'GAP', evidence: 'Contrasta el modelo y el interés con lo recogido en el acta o la conversación.' },
+    { key: 'bilateral_contact', label: 'Contacto bilateral efectivo', state: hasMeeting ? 'Confirmado' : 'GAP', evidence: hasMeeting ? 'Reunión realizada o acta registrada.' : 'Confirma que hubo conversación o respuesta.' },
+    { key: 'first_meeting', label: 'Primera reunión realizada', state: hasMeeting ? 'Confirmado' : 'GAP', evidence: hasMeeting ? 'Actividad realizada o acta en la ficha.' : 'Registra la reunión cuando se celebre.' },
+    ...(pull ? [{ key: 'pull_teams_first', label: 'Primera reunión por Teams (Pull)', state: teamsFirst ? 'Confirmado' : 'GAP', evidence: teamsFirst ? 'Reunión de Teams confirmada en el historial.' : 'Comprueba la modalidad y el orden de las reuniones.' }] : []),
+    { key: 'local_kam', label: 'Consulta al KAM de zona', state: 'GAP', evidence: 'Identifica al KAM y recoge el resultado de la consulta si todavía no consta.' },
+    { key: 'mutual_fit', label: 'Encaje e interés por ambas partes', state: 'GAP', evidence: 'Contrasta el modelo y el interés con lo recogido en el acta o la conversación.' },
     {
-      label: 'Potencial sustentado',
+      key: 'supported_potential', label: 'Potencial sustentado',
       state: Number(channel.volume_amount) > 0 && channel.volume_unit ? 'Hipótesis' : 'GAP',
       evidence: Number(channel.volume_amount) > 0 && channel.volume_unit
         ? 'Hay volumen registrado. Contrasta los supuestos y la fuente.'
         : 'Identifica una cifra o rango, su unidad y la base de cálculo.',
     },
-    { label: 'Visita presencial en oficinas', state: firstVisit ? 'Hipótesis' : 'GAP', evidence: firstVisit ? 'Hay una visita registrada. Confirma que se celebró en las oficinas.' : 'Pendiente para cerrar Negociación.' },
+    { key: 'office_visit', label: 'Visita presencial en oficinas', state: firstVisit ? 'Hipótesis' : 'GAP', evidence: firstVisit ? 'Hay una visita registrada. Confirma que se celebró en las oficinas.' : 'Pendiente para cerrar Negociación.' },
   ];
 }

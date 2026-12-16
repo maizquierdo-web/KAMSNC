@@ -13,6 +13,7 @@ import ClassificationSelector from '../components/ClassificationSelector';
 import CompanyAnalysis from '../components/CompanyAnalysis';
 import ActivityTimeline from '../components/ActivityTimeline';
 import ChannelCaesDevelopment from '../components/ChannelCaesDevelopment';
+import CaesActionVolumeShare from '../components/CaesActionVolumeShare';
 import ChannelActivitySummary from '../components/ChannelActivitySummary';
 import ChannelOnboardingDetails from '../components/ChannelOnboardingDetails';
 import ChannelCaesActiveDetails from '../components/ChannelCaesActiveDetails';
@@ -928,6 +929,8 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
 
       {developmentOpened && isCaesChannel && (
         <div hidden={activeView !== 'development'}>
+          <CaesActionVolumeShare key={channelId} channel={channel}
+            onSaved={shares => setChannel(current => ({ ...current, caes_action_volume_share: shares }))} />
           <ChannelCaesDevelopment key={channelId} channelId={channelId} />
         </div>
       )}

@@ -26,12 +26,21 @@ export default function HunterPilotChecks({ channel, refreshKey }) {
       {checks?.some(check => !check.canConfirm) && (
         <p role="status" className="mt-2 text-xs text-text-secondary">Guardado de confirmaciones pendiente de activar.</p>
       )}
-      {checks && <ul className="mt-2 divide-y divide-surface-3">
-        {checks.map(check => (
-          <ChecklistStep key={check.key} channelId={channel.id} check={check}
-            onSaved={() => setRevision(value => value + 1)} />
-        ))}
-      </ul>}
+      {checks && ['Investigación', 'Contactado', 'Negociación'].map(phase => {
+        const steps = checks.filter(check => check.phase === phase);
+        const pending = steps.filter(check => check.state !== 'Confirmado').length;
+        return (
+          <details key={phase} className="mt-2 rounded-lg border border-surface-3 px-3 py-2">
+            <summary className="cursor-pointer text-xs font-bold">{phase} · {pending} por comprobar</summary>
+            <ul className="divide-y divide-surface-3">
+              {steps.map(check => (
+                <ChecklistStep key={check.key} channelId={channel.id} check={check}
+                  onSaved={() => setRevision(value => value + 1)} />
+              ))}
+            </ul>
+          </details>
+        );
+      })}
     </details>
   );
 }
@@ -85,16 +94,19 @@ function ChecklistStep({ channelId, check, onSaved }) {
         </div>
       </div>
       <p className="mt-0.5 text-xs text-text-secondary">{check.evidence}</p>
+      <p className="mt-1 text-[11px] text-text-secondary">
+        {check.priority} · {check.block} · {check.source}
+      </p>
       {editing && (
         <form className="mt-2 space-y-2" onSubmit={event => { event.preventDefault(); save(); }}>
           <label className="block text-xs font-semibold">
-            Evidencia o nota (opcional)
+            Evidencia o referencia
             <textarea className="mt-1 block w-full rounded border border-surface-3 p-2 text-sm"
-              rows={2} maxLength={1500} value={note} disabled={saving}
+              rows={2} required maxLength={1500} value={note} disabled={saving}
               onChange={event => setNote(event.target.value)} />
           </label>
           <div className="flex flex-wrap gap-3 text-xs font-semibold">
-            <button type="submit" disabled={saving} className="rounded bg-navy-700 px-2 py-1 text-white">
+            <button type="submit" disabled={saving || !note.trim()} className="rounded bg-navy-700 px-2 py-1 text-white">
               {saving ? 'Guardando…' : 'Guardar confirmación'}
             </button>
             {check.confirmation && (

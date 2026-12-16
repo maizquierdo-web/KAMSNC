@@ -91,8 +91,8 @@ export default function HunterCanvasPanel({ open, onClose, channel }) {
         loadChannelAiContext(channel),
         loadHunterPilot(supabase, channel).catch(() => null),
       ]);
-      if (checks) loaded.context += '\n\nCHECKS DE CUALIFICACIÓN (piloto, no bloqueantes; contrasta los GAPs con las demás fuentes):\n' +
-        checks.map(check => `- ${check.label}: ${check.state}. ${check.evidence}`).join('\n');
+      if (checks) loaded.context += '\n\nCHECKLIST POR FASES. Relaciona cada requisito con su bloque y fuente. Contrasta los GAPs con las demás fuentes y distingue hipótesis de hechos. Los criterios de fase orientan la revisión comercial:\n' +
+        checks.map(check => `- ${check.phase} → ${check.deadline} | ${check.block} | ${check.priority} | ${check.label}: ${check.state}. Fuente: ${check.source}. ${check.evidence}`).join('\n');
       if (current !== session.current) return;
       // Shared factual contributions are already in loaded.context. This guided
       // dialogue must not display the account copilot's historical AI answers.

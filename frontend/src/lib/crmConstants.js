@@ -30,21 +30,42 @@ export const STATUS_LIST = Object.entries(STATUS_CONFIG).map(([key, cfg]) => ({
 }));
 
 // ============ MOTIVOS DE DESCARTE ============
-// Se guardan en channels.rejection_reason junto con el detalle opcional.
 export const REJECTION_REASON_OPTIONS = {
-  rechazado: [
-    'Derivado a otro canal o partner',
-    'Ya colabora con Naturgy',
-    'Histórico o conflicto',
-  ],
-  cierre_sin_acuerdo: [
-    'Falta de interés',
-    'No le interesa colaborar',
-    'No le interesan las condiciones económicas',
-    'No forma parte de su estrategia actual',
-    'Complejidad administrativa o contractual',
-  ],
+  "rechazado": {
+    "No hay necesidad en zona": [],
+    "No encaja el modelo de colaboración": [],
+    "Capacidad operativa insuficiente": [
+      "Volumen comercial insuficiente",
+      "Capacidad técnica u operativa insuficiente"
+    ],
+    "Conflicto de interés / canal vetado": [],
+    "Colaboración existente con Naturgy": []
+  },
+  "cierre_sin_acuerdo": {
+    "Falta de interés": [
+      "Ghosting / no responde",
+      "Rechazo explícito",
+      "Exclusividad con otra comercializadora",
+      "No quiere vender energía"
+    ],
+    "No encaja el modelo de negocio": [
+      "Condiciones económicas",
+      "Operativa comercial",
+      "Mínimos de volumen",
+      "Complejidad administrativa / contractual"
+    ]
+  }
 };
+
+export function discardValidation(status, { rejection_reason, rejection_subreason, rejection_observations }) {
+  const options = REJECTION_REASON_OPTIONS[status];
+  if (!options) return '';
+  if (!Object.hasOwn(options, rejection_reason)) return 'Selecciona un motivo de descarte.';
+  const subreasons = options[rejection_reason];
+  if (subreasons.length && !subreasons.includes(rejection_subreason)) return 'Selecciona un submotivo.';
+  if (!rejection_observations?.trim()) return 'Escribe las observaciones del descarte.';
+  return '';
+}
 
 // ============ PIPELINE CONFIG (stage → label) ============
 export const PIPELINE_CONFIG = {

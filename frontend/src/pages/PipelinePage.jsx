@@ -1,3 +1,4 @@
+import DiscardFields from '../components/DiscardFields';
 import { pipelineRequirementsMessage } from '../lib/pipelineRequirements.mjs';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -9,7 +10,7 @@ import { useChannelTypes } from '../hooks/useChannelTypes';
 import { leadOriginGroups, normalizeLeadSources } from '../lib/leadSources.mjs';
 import { formatVolume, getVolumeConfig, VOLUME_UNITS } from '../components/VolumeEditor';
 import {
-  PIPELINE_CONFIG, REJECTION_REASON_OPTIONS, STATUS_CONFIG, STATUS_LIST as CRM_STATUS_LIST, STATUS_TO_DEFAULT_STAGE, LEAD_SOURCE_OPTIONS,
+  PIPELINE_CONFIG, discardValidation, STATUS_CONFIG, STATUS_LIST as CRM_STATUS_LIST, STATUS_TO_DEFAULT_STAGE, LEAD_SOURCE_OPTIONS,
 } from '../lib/crmConstants';
 import {
   Loader2, ChevronRight, ChevronDown, X, Check, Filter,
@@ -630,15 +631,16 @@ export default function PipelinePage() {
 
     setChannels(prev => prev.map(c =>
       c.id === channelId
-        ? { ...c, ...transitionData, pipeline_stage: newPipelineStage, status: newStatusKey, pipeline_stage_changed_at: now, updated_at: now, rejection_reason: rejectionReason || c.rejection_reason }
+        ? { ...c, ...transitionData, pipeline_stage: newPipelineStage, status: newStatusKey, pipeline_stage_changed_at: now, updated_at: now, ...(rejectionReason || { rejection_reason: null, rejection_subreason: null, rejection_observations: null }) }
         : c
     ));
 
     try {
       const updateData = { pipeline_stage: newPipelineStage, status: newStatusKey, pipeline_stage_changed_at: now };
       if (transitionData) Object.assign(updateData, transitionData);
-      if (rejectionReason) updateData.rejection_reason = rejectionReason;
-      if (newStatusKey !== 'rechazado' && newStatusKey !== 'cierre_sin_acuerdo') updateData.rejection_reason = null;
+      Object.assign(updateData, rejectionReason || {
+        rejection_reason: null, rejection_subreason: null, rejection_observations: null,
+      });
 
       const { error } = await supabase.from('channels').update(updateData).eq('id', channelId);
       if (error) throw error;
@@ -1080,13 +1082,16 @@ function PipelineTransitionModal({ channel, kind, isCaes, onConfirm, onCancel })
 }
 
 function RejectReasonModal({ channelName, statusKey, statusLabel, onConfirm, onCancel }) {
-  const [reason, setReason] = useState('');
-  const [details, setDetails] = useState('');
-  const reasonOptions = REJECTION_REASON_OPTIONS[statusKey] || [];
+  const [discard, setDiscard] = useState({});
+  const pending = discardValidation(statusKey, discard);
 
   function handleConfirm() {
-    const extraDetails = details.trim();
-    onConfirm(extraDetails ? `${reason}. ${extraDetails}` : reason);
+    if (pending) return;
+    onConfirm({
+      ...discard,
+      rejection_subreason: discard.rejection_subreason || null,
+      rejection_observations: discard.rejection_observations.trim(),
+    });
   }
 
   return (
@@ -1096,29 +1101,13 @@ function RejectReasonModal({ channelName, statusKey, statusLabel, onConfirm, onC
         <p className="text-xs text-text-secondary mb-3">
           Vas a mover <strong>{channelName}</strong> a <strong>{statusLabel}</strong>. Indica el motivo:
         </p>
-        <label className="block text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1">
-          Motivo
-        </label>
-        <select value={reason} onChange={(e) => setReason(e.target.value)}
-          className="w-full px-3 py-2.5 bg-white border border-surface-3 rounded-xl text-sm text-text-primary focus:outline-none focus:border-brand-500 mb-3"
-          autoFocus>
-          <option value="">Selecciona un motivo...</option>
-          {reasonOptions.map(option => <option key={option} value={option}>{option}</option>)}
-        </select>
-        <label className="block text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1">
-          Información adicional (opcional)
-        </label>
-        <textarea value={details} onChange={(e) => setDetails(e.target.value)}
-          placeholder="Añade más información si es necesario..."
-          rows={3}
-          className="w-full px-3 py-2.5 bg-white border border-surface-3 rounded-xl text-sm text-text-primary placeholder-text-muted resize-none focus:outline-none focus:border-brand-500 mb-3"
-        />
-        <div className="flex gap-2">
+        <DiscardFields status={statusKey} value={discard} onChange={setDiscard} />
+        <div className="mt-3 flex gap-2">
           <button onClick={onCancel}
             className="flex-1 py-2.5 border border-surface-3 text-text-secondary text-sm font-semibold rounded-xl hover:bg-surface-1 transition-colors">
             Cancelar
           </button>
-          <button onClick={handleConfirm} disabled={!reason}
+          <button onClick={handleConfirm} disabled={Boolean(pending)}
             className="flex-1 py-2.5 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition-colors">
             Confirmar
           </button>

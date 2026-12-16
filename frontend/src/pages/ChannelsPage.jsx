@@ -1,3 +1,4 @@
+import DiscardFields from '../components/DiscardFields';
 import HunterPilotChecks from '../components/HunterPilotChecks';
 import { pipelineRequirementsMessage } from '../lib/pipelineRequirements.mjs';
 import { useAnerrAccess } from '../lib/anerr';
@@ -28,7 +29,7 @@ import AddressFields from '../components/AddressFields';
 import { useChannelTypes } from '../hooks/useChannelTypes';
 import { validatePhone, validateEmail, validateCIF } from '../lib/validators';
 import {
-  STATUS_CONFIG, STATUS_LIST, STATUS_TO_DEFAULT_STAGE, PIPELINE_CONFIG,
+  discardValidation, REJECTION_REASON_OPTIONS, STATUS_CONFIG, STATUS_LIST, STATUS_TO_DEFAULT_STAGE, PIPELINE_CONFIG,
   CREATABLE_PIPELINE_STAGES,
   POTENCIAL_OPTIONS, COMUNIDADES_AUTONOMAS,
   LEAD_SOURCE_OPTIONS, stageToStatus,
@@ -346,6 +347,8 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
       status: STATUS_CONFIG[ch?.status] ? ch.status : stageToStatus(ch?.pipeline_stage),
       notes: ch?.notes || '',
       rejection_reason: ch?.rejection_reason || '',
+      rejection_subreason: ch?.rejection_subreason || '',
+      rejection_observations: ch?.rejection_observations || '',
       anerr_link: ch?.anerr_link || '',
       ...Object.fromEntries(ANERR_DETAIL_FIELDS.map(([key]) => [key, ch?.[key] || ''])),
     });
@@ -451,6 +454,14 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
       setClassificationError('Selecciona al menos una clasificación');
       return;
     }
+    const discardChanged = statusChanged || ['rejection_reason', 'rejection_subreason', 'rejection_observations']
+      .some(key => editForm[key] !== (channel[key] || ''));
+    const discardError = discardChanged ? discardValidation(editForm.status, editForm) : '';
+    if (discardError) {
+      setEditError(discardError);
+      return;
+    }
+    const willDiscard = Boolean(REJECTION_REASON_OPTIONS[editForm.status]);
     setSaving(true);
     setEditError('');
     setClassificationError('');
@@ -483,7 +494,11 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
           ...(canUseAnerr && editForm.anerr_link !== (channel.anerr_link || '') ? { anerr_link: editForm.anerr_link || null } : {}),
           ...(canUseAnerr && editForm.anerr_link ? Object.fromEntries(ANERR_DETAIL_FIELDS.filter(([key]) => editForm[key] !== (channel[key] || '')).map(([key]) => [key, editForm[key]?.trim() || null])) : {}),
           notes: editForm.notes || null,
-          rejection_reason: ['rechazado', 'cierre_sin_acuerdo'].includes(editForm.status) ? (editForm.rejection_reason || null) : null,
+          ...(discardChanged ? {
+            rejection_reason: willDiscard ? editForm.rejection_reason : null,
+            rejection_subreason: willDiscard ? editForm.rejection_subreason || null : null,
+            rejection_observations: willDiscard ? editForm.rejection_observations.trim() : null,
+          } : {}),
         })
         .eq('id', channelId);
       if (error) throw error;
@@ -601,7 +616,10 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
 
               <div>
                 <label className="block text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1">Fase del Pipeline</label>
-                <select value={editForm.status} onChange={(e) => updateField('status', e.target.value)}
+                <select value={editForm.status} onChange={event => setEditForm(previous => ({
+                  ...previous, status: event.target.value, rejection_reason: '',
+                  rejection_subreason: '', rejection_observations: '',
+                }))}
                   className="w-full px-3 py-2.5 bg-white border border-surface-3 rounded-xl text-sm focus:outline-none focus:border-brand-500">
                   {STATUS_LIST.map(({ key, label }) => (
                     <option key={key} value={key}>{label}</option>
@@ -705,12 +723,9 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
                   rows={2} className="w-full px-3 py-2.5 bg-white border border-surface-3 rounded-xl text-sm resize-none focus:outline-none focus:border-brand-500" />
               </div>
 
-              {['rechazado', 'cierre_sin_acuerdo'].includes(editForm.status) && (
-                <div className="bg-red-50 border border-red-200 rounded-xl p-3">
-                  <label className="block text-[10px] font-bold text-red-400 uppercase tracking-wider mb-1">Motivo de descarte</label>
-                  <textarea value={editForm.rejection_reason} onChange={(e) => updateField('rejection_reason', e.target.value)}
-                    placeholder="Indica el motivo del rechazo o cierre sin acuerdo..."
-                    rows={2} className="w-full px-3 py-2.5 bg-white border border-red-200 rounded-xl text-sm resize-none focus:outline-none focus:border-red-400" />
+              {REJECTION_REASON_OPTIONS[editForm.status] && (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-3">
+                  <DiscardFields status={editForm.status} value={editForm} onChange={setEditForm} />
                 </div>
               )}
 
@@ -906,7 +921,8 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
             {channel.rejection_reason && ['rechazado', 'cierre_sin_acuerdo'].includes(channel.status) && (
               <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
                 <div className="text-[10px] font-bold text-red-400 uppercase tracking-wider mb-1">Motivo de descarte</div>
-                <p className="text-xs text-red-600 leading-relaxed">{channel.rejection_reason}</p>
+                <p className="text-xs text-red-600 leading-relaxed">{[channel.rejection_reason, channel.rejection_subreason].filter(Boolean).join(" · ")}</p>
+                {channel.rejection_observations && <p className="whitespace-pre-wrap text-xs text-text-secondary">{channel.rejection_observations}</p>}
               </div>
             )}
           </>

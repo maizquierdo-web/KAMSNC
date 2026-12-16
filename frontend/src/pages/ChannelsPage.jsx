@@ -755,10 +755,19 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
                   )}
                 </div>
               </div>
-              <button type="button" disabled={hunterOpen} onClick={() => setCopilotOpen(true)}
-                className="col-span-2 col-start-1 row-start-2 flex w-fit max-w-full flex-shrink-0 items-center gap-1 rounded-lg border border-navy-100 bg-navy-50 px-2 py-1.5 text-[10px] font-bold leading-none text-navy-700 transition-colors hover:border-navy-200 hover:bg-navy-100 sm:ml-auto sm:gap-1.5 sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs [&>svg]:text-navy-500">
-                <Sparkles className="h-3 w-3 flex-shrink-0 sm:h-3.5 sm:w-3.5" /> <span className="truncate">Explícame esta cuenta</span>
-              </button>
+              <div className="col-span-2 col-start-1 row-start-2 flex flex-wrap items-center gap-2 sm:ml-auto">
+                <button type="button" onClick={() => {
+                  setCopilotOpen(false);
+                  setHunterOpen(true);
+                }} aria-expanded={hunterOpen}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-navy-700 px-3 py-2 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700">
+                  <Sparkles size={16} aria-hidden="true" /> Hunter Canvas
+                </button>
+                <button type="button" disabled={hunterOpen} onClick={() => setCopilotOpen(true)}
+                  className="flex w-fit max-w-full flex-shrink-0 items-center gap-1 rounded-lg border border-navy-100 bg-navy-50 px-2 py-1.5 text-[10px] font-bold leading-none text-navy-700 transition-colors hover:border-navy-200 hover:bg-navy-100 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs [&>svg]:text-navy-500">
+                  <Sparkles className="h-3 w-3 flex-shrink-0 sm:h-3.5 sm:w-3.5" /> <span className="truncate">Explícame esta cuenta</span>
+                </button>
+              </div>
               <button type="button" onClick={startEdit} aria-label="Editar canal"
                 className="col-start-2 row-start-1 flex-shrink-0 rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary sm:p-2">
                 <Edit3 size={16} />
@@ -972,20 +981,11 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
         <CompanyAnalysis channel={channel} onChannelUpdate={setChannel} />
       </div>
 
-      <section id="channel-hunter-canvas" className="mb-3 scroll-mt-20 rounded-xl border border-surface-3 bg-white p-3.5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-sm font-bold text-text-primary">Hunter Canvas</h2>
-            <p className="mt-1 text-xs text-text-secondary">Construye tu plan de cuenta por bloques y genera el documento.</p>
-          </div>
-          <button type="button" disabled={copilotOpen} onClick={() => setHunterOpen(true)} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-navy-100 bg-navy-50 px-3 py-2 text-xs font-bold text-navy-700 hover:bg-navy-100 disabled:opacity-40">
-            <Sparkles size={14} /> Trabajar Hunter Canvas
-          </button>
-        </div>
-        {hunterManualAccessEnabled(import.meta.env.VITE_HUNTER_CANVAS_LAUNCHED_AT) && <div className="mt-3">
+      {hunterManualAccessEnabled(import.meta.env.VITE_HUNTER_CANVAS_LAUNCHED_AT) && (
+        <div id="channel-hunter-canvas" className="mb-3 scroll-mt-20">
           <BusinessCase channelId={channelId} documentType="hunter_canvas" />
-        </div>}
-      </section>
+        </div>
+      )}
 
       <div className="mb-3">
         <PreVisitBrief channelId={channelId} channelName={channel.name} />

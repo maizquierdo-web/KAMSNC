@@ -19,8 +19,8 @@ export default function HunterPilotChecks({ channel, refreshKey }) {
 
   return (
     <details className="mb-3 rounded-xl border border-surface-3 bg-white p-3.5">
-      <summary className="cursor-pointer text-sm font-bold text-text-primary">Cualificación comercial · Piloto</summary>
-      <p className="mt-2 text-xs text-text-secondary">Revisa las evidencias antes de avanzar. Los nuevos checks son orientativos durante el piloto.</p>
+      <summary className="cursor-pointer text-sm font-bold text-text-primary">Hunter Canvas</summary>
+      <p className="mt-2 text-xs text-text-secondary">Revisa las evidencias antes de avanzar. Los checks son orientativos.</p>
       {failed && <p role="alert" className="mt-2 text-xs text-red-600">No se pudieron consultar las evidencias de la ficha.</p>}
       {!checks && !failed && <p role="status" className="mt-2 text-xs text-text-secondary">Comprobando evidencias…</p>}
       {checks && <ul className="mt-2 divide-y divide-surface-3">

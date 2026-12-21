@@ -322,9 +322,9 @@ export default function ActivityTimeline({ channel, onActivityChange, refreshKey
   const inputClass = "w-full px-2.5 py-2 bg-white border border-[#dde1e8] rounded-lg text-xs focus:outline-none focus:border-[#E87A1E]";
 
   return (
-    <div className="bg-white border border-surface-3 rounded-xl overflow-hidden">
+    <div className="bg-white border border-surface-3 rounded-xl">
       {/* Header */}
-      <div className="p-3.5 border-b border-surface-3">
+      <div className="relative z-10 rounded-t-xl p-3.5 border-b border-surface-3">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Clock size={16} className="text-brand-500" />

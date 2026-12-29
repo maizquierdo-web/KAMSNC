@@ -62,8 +62,8 @@ export default function ChannelCaesNetwork({ channel, onUpdate }) {
         .update({
           caes_parent_channel_id: nextParent,
           caes_is_installer: draftRole === 'installer',
-          caes_contract_model: draftRole === 'aggregator' ? aggregatorModel
-            : isAggregator ? null : channel.caes_contract_model,
+          ...(draftRole === 'aggregator' && !isAggregator ? { caes_contract_model: aggregatorModel } : {}),
+          ...(isAggregator && draftRole !== 'aggregator' ? { caes_contract_model: null } : {}),
         }).eq('id', channel.id).eq('caes_is_installer', channel.caes_is_installer);
       const matchingRole = channel.caes_contract_model
         ? update.eq('caes_contract_model', channel.caes_contract_model)
@@ -79,9 +79,17 @@ export default function ChannelCaesNetwork({ channel, onUpdate }) {
       }
       onUpdate(data);
     } catch (saveError) {
-      setError(['23001', '23503', '23514'].includes(saveError.code)
-        ? 'Revisa el agregador seleccionado y desvincula primero a sus instaladores si quieres cambiar el rol de un agregador.'
-        : 'No se pudo guardar el vínculo. Vuelve a intentarlo.');
+      const code = saveError?.code;
+      if (code === '42501') {
+        setError('Tu perfil no tiene permiso para guardar este cambio en la ficha.');
+      } else if (['23001', '23503', '23514'].includes(code)) {
+        setError(isAggregator && draftRole !== 'aggregator'
+          ? 'Desvincula primero a los instaladores para cambiar el rol del agregador.'
+          : 'Comprueba que el canal principal sigue configurado como Agregador de agregadores y que el instalador está en una ficha distinta.');
+      } else {
+        const reference = /^[A-Z0-9]{5,8}$/.test(code ?? '') ? ' Código: ' + code + '.' : '';
+        setError('No se pudo guardar el vínculo.' + reference);
+      }
     } finally {
       setSaving(false);
     }

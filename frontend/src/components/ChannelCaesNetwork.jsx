@@ -18,6 +18,8 @@ export default function ChannelCaesNetwork({ channel, onUpdate }) {
   const isAggregator = channel.caes_contract_model === aggregatorModel;
   const [open, setOpen] = useState(false);
   const [records, setRecords] = useState(null);
+  const role = isAggregator ? 'aggregator' : channel.caes_is_installer ? 'installer' : '';
+  const [draftRole, setDraftRole] = useState(role);
   const [selected, setSelected] = useState(parentId ?? '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -27,6 +29,7 @@ export default function ChannelCaesNetwork({ channel, onUpdate }) {
     let current = true;
     setRecords(null);
     setError('');
+    setDraftRole(role);
     setSelected(parentId ?? '');
     const channels = supabase.from('channels').select('id, name, status');
     const query = isAggregator
@@ -44,20 +47,31 @@ export default function ChannelCaesNetwork({ channel, onUpdate }) {
     }
     load();
     return () => { current = false; };
-  }, [open, isAggregator, channel.id, parentId]);
+  }, [open, isAggregator, channel.id, parentId, role]);
+
+  const nextParent = draftRole === 'installer' ? selected || null : null;
+  const changed = draftRole !== role || nextParent !== parentId;
 
   async function save(event) {
     event.preventDefault();
-    if (saving || selected === (parentId ?? '')) return;
+    if (saving || !changed) return;
     setSaving(true);
     setError('');
     try {
       const update = supabase.from('channels')
-        .update({ caes_parent_channel_id: selected || null }).eq('id', channel.id);
+        .update({
+          caes_parent_channel_id: nextParent,
+          caes_is_installer: draftRole === 'installer',
+          caes_contract_model: draftRole === 'aggregator' ? aggregatorModel
+            : isAggregator ? null : channel.caes_contract_model,
+        }).eq('id', channel.id).eq('caes_is_installer', channel.caes_is_installer);
+      const matchingRole = channel.caes_contract_model
+        ? update.eq('caes_contract_model', channel.caes_contract_model)
+        : update.is('caes_contract_model', null);
       const { data, error: saveError } = await (parentId
-        ? update.eq('caes_parent_channel_id', parentId)
-        : update.is('caes_parent_channel_id', null))
-        .select('caes_parent_channel_id').maybeSingle();
+        ? matchingRole.eq('caes_parent_channel_id', parentId)
+        : matchingRole.is('caes_parent_channel_id', null))
+        .select('caes_parent_channel_id, caes_is_installer, caes_contract_model').maybeSingle();
       if (saveError) throw saveError;
       if (!data) {
         setError('El vínculo cambió o no tienes permiso para editarlo. Actualiza la ficha.');
@@ -65,8 +79,8 @@ export default function ChannelCaesNetwork({ channel, onUpdate }) {
       }
       onUpdate(data);
     } catch (saveError) {
-      setError(saveError.code === '23503' || saveError.code === '23514'
-        ? 'No se pudo vincular el instalador al agregador seleccionado.'
+      setError(['23001', '23503', '23514'].includes(saveError.code)
+        ? 'Revisa el agregador seleccionado y desvincula primero a sus instaladores si quieres cambiar el rol de un agregador.'
         : 'No se pudo guardar el vínculo. Vuelve a intentarlo.');
     } finally {
       setSaving(false);
@@ -79,12 +93,12 @@ export default function ChannelCaesNetwork({ channel, onUpdate }) {
     <details className="mb-3 rounded-xl border border-surface-3 bg-white p-3.5"
       onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer text-sm font-bold text-text-primary">
-        {isAggregator ? 'Instaladores vinculados' : parentId ? 'Canal principal vinculado' : 'Canal principal CAEs'}
+        Red CAEs{role && (isAggregator ? ' · Agregador de agregadores' : ' · Instalador')}
       </summary>
       {!records && !error && <p className="mt-2 text-xs" role="status">Cargando canales…</p>}
       {isAggregator && records && (
         <div className="mt-2 space-y-2 text-xs">
-          <p>Da de alta cada instalador como canal CAEs y selecciónalo desde su ficha.</p>
+          <p>Da de alta cada instalador como canal CAEs y marca la etiqueta Instalador en su ficha y selecciona este agregador.</p>
           {records.length === 0 ? <p>No hay instaladores vinculados visibles.</p> : (
             <ul className="divide-y divide-surface-3">
               {records.map(installer => (
@@ -97,8 +111,22 @@ export default function ChannelCaesNetwork({ channel, onUpdate }) {
           )}
         </div>
       )}
-      {!isAggregator && records && (
+      {records && (
         <form onSubmit={save} className="mt-2 space-y-2 text-xs">
+          <label className="block font-semibold">
+            Etiqueta en la red CAEs
+            <select className="mt-1 block w-full rounded-lg border border-surface-3 bg-white p-2"
+              value={draftRole} disabled={saving} onChange={event => {
+                setDraftRole(event.target.value);
+                setSelected(event.target.value === 'installer' ? parentId ?? '' : '');
+              }}>
+              <option value="">Sin etiqueta</option>
+              <option value="aggregator">Agregador de agregadores</option>
+              <option value="installer">Instalador</option>
+            </select>
+          </label>
+          {draftRole === 'aggregator' && !isAggregator && <p>Se guardará Agregador de agregadores como modelo de contrato.</p>}
+          {draftRole === 'installer' && <>
           {parent && <p>Canal principal · <ChannelLink channel={parent} /></p>}
           <label className="block font-semibold">
             Agregador de agregadores
@@ -106,12 +134,13 @@ export default function ChannelCaesNetwork({ channel, onUpdate }) {
               value={selected} disabled={saving} onChange={event => setSelected(event.target.value)}>
               <option value="">Sin canal principal</option>
               {parentId && !parent && <option value={parentId} disabled>Canal principal vinculado fuera de esta lista</option>}
-              {records.map(record => <option key={record.id} value={record.id}>{record.name}</option>)}
+              {!isAggregator && records.map(record => <option key={record.id} value={record.id}>{record.name}</option>)}
             </select>
           </label>
-          <button type="submit" disabled={saving || selected === (parentId ?? '')}
+          </>}
+          <button type="submit" disabled={saving || !changed}
             className="rounded-lg bg-navy-700 px-3 py-1.5 font-bold text-white disabled:opacity-50">
-            {saving ? 'Guardando…' : 'Guardar vínculo'}
+            {saving ? 'Guardando…' : 'Guardar red CAEs'}
           </button>
         </form>
       )}

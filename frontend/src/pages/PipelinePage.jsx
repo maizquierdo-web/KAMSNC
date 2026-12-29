@@ -1001,7 +1001,7 @@ const ONBOARDING_OPTIONS = [
   ['onboarding_completed', 'Proceso de alta finalizado'],
 ];
 const ROLE_OPTIONS = [['pending', 'Pendiente de definir'], ['promoter', 'Promotor'], ['promoter_ot', 'Promotor + OT'], ['promoter_ot_verifier', 'Promotor + OT + Verificador']];
-const CONTRACT_OPTIONS = [['pending', 'Pendiente de definir'], ['model_2_alternative_payer', 'Modelo 2 · Pagador alternativo'], ['model_3_savings_facilitator', 'Modelo 3 · Facilitador de ahorro']];
+const CONTRACT_OPTIONS = [['pending', 'Pendiente de definir'], ['model_2_alternative_payer', 'Modelo 2 · Pagador alternativo'], ['model_3_savings_facilitator', 'Modelo 3 · Facilitador de ahorro'], ['aggregator_of_aggregators', 'Agregador de agregadores']];
 const TIER_OPTIONS = [['pending', 'Pendiente de definir'], ['tier_a', 'Tramo A'], ['tier_b', 'Tramo B'], ['tier_c', 'Tramo C']];
 const OFFICE_OPTIONS = [['sinceo2', 'SINCEO2'], ['e_program', 'E-PROGRAM'], ['unassigned', 'Sin OT asignada']];
 const VERIFIER_OPTIONS = [['margube', 'MARGUBE'], ['eqa', 'EQA'], ['oca', 'OCA'], ['unassigned', 'Sin verificador asignado']];

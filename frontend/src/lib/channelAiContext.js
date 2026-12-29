@@ -15,6 +15,7 @@ const CAES_LABELS = {
   caes_contract_model: {
     model_2_alternative_payer: 'Modelo 2 · Pagador alternativo',
     model_3_savings_facilitator: 'Modelo 3 · Facilitador de ahorro',
+    aggregator_of_aggregators: 'Agregador de agregadores',
   },
   caes_remuneration_tier: { tier_a: 'Tramo A', tier_b: 'Tramo B', tier_c: 'Tramo C' },
   caes_technical_office: { sinceo2: 'SINCEO2', e_program: 'E-PROGRAM', unassigned: 'Sin OT asignada' },

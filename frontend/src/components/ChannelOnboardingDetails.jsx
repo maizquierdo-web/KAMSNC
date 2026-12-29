@@ -22,6 +22,7 @@ const CONTRACT_OPTIONS = [
   { value: 'pending', label: 'Pendiente de definir' },
   { value: 'model_2_alternative_payer', label: 'Modelo 2 · Pagador alternativo' },
   { value: 'model_3_savings_facilitator', label: 'Modelo 3 · Facilitador de ahorro' },
+  { value: 'aggregator_of_aggregators', label: 'Agregador de agregadores' },
 ];
 
 const TIER_OPTIONS = [

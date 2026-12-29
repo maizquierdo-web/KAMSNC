@@ -52,7 +52,7 @@ const ONBOARDING_LABELS = {
 };
 
 const CAES_ROLE_LABELS = { promoter: 'Promotor', promoter_ot: 'Promotor + OT', promoter_ot_verifier: 'Promotor + OT + Verificador' };
-const CONTRACT_LABELS = { model_2_alternative_payer: 'Modelo 2 · Pagador alternativo', model_3_savings_facilitator: 'Modelo 3 · Facilitador de ahorro' };
+const CONTRACT_LABELS = { model_2_alternative_payer: 'Modelo 2 · Pagador alternativo', model_3_savings_facilitator: 'Modelo 3 · Facilitador de ahorro', aggregator_of_aggregators: 'Agregador de agregadores' };
 const TIER_LABELS = { tier_a: 'Tramo A', tier_b: 'Tramo B', tier_c: 'Tramo C' };
 const OFFICE_LABELS = { sinceo2: 'SINCEO2', e_program: 'E-PROGRAM', unassigned: 'Sin OT asignada' };
 const VERIFIER_LABELS = { margube: 'MARGUBE', eqa: 'EQA', oca: 'OCA', unassigned: 'Sin verificador asignado' };

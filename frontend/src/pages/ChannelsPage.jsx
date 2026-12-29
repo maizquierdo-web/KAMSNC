@@ -13,6 +13,7 @@ import ChannelClassification from '../components/ChannelClassification';
 import ClassificationSelector from '../components/ClassificationSelector';
 import CompanyAnalysis from '../components/CompanyAnalysis';
 import ActivityTimeline from '../components/ActivityTimeline';
+import ChannelCaesNetwork from '../components/ChannelCaesNetwork';
 import ChannelCaesDevelopment from '../components/ChannelCaesDevelopment';
 import CaesActionVolumeShare from '../components/CaesActionVolumeShare';
 import ChannelActivitySummary from '../components/ChannelActivitySummary';
@@ -547,7 +548,8 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
   const isCaesChannel = classifications.some(classification =>
     classification.channel_classification?.canal?.trim().toLowerCase().includes('cae')
   ) || channel.channel_type?.trim().toLowerCase().includes('cae')
-    || Boolean(channel.potencial_caes);
+    || Boolean(channel.potencial_caes || channel.caes_parent_channel_id)
+    || channel.caes_contract_model === 'aggregator_of_aggregators';
 
   const activeView = !isCaesChannel && detailView === 'development' ? 'summary' : detailView;
   const detailViews = [
@@ -966,6 +968,10 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
             setChannel(prev => ({ ...prev, assigned_to: kamId }));
           }} onActivityChange={() => setActivityRefreshKey(key => key + 1)} />
         </div>
+        {isCaesChannel && channel.caes_parent_channel_id !== undefined && (
+          <ChannelCaesNetwork key={channelId} channel={channel}
+            onUpdate={changes => setChannel(current => ({ ...current, ...changes }))} />
+        )}
         <NextBestActionCard channel={channel} refreshKey={activityRefreshKey} />
         {['pendiente_contacto', 'en_desarrollo', 'en_evaluacion'].includes(channel.status) &&
           <HunterPilotChecks key={channelId} channel={channel} refreshKey={activityRefreshKey} />}

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuthContext } from '../components/AuthProvider';
+import { PipelineCaesNetworks, StageChannelPicker } from '../components/PipelineCaesNetworks';
 import AnerrFollowup from '../components/AnerrFollowup';
 import { useAnerrAccess } from '../lib/anerr';
 import { useChannelTypes } from '../hooks/useChannelTypes';
@@ -181,8 +182,9 @@ function ChannelCard({ channel, onDragStart, stage, onClick, typeMap, showKam, d
 }
 
 // ============ PIPELINE COLUMN ============
-function PipelineColumn({ stage, channels, onDrop, onDragStart, dragOver, setDragOver, onChannelClick, typeMap, showKam, dateType, classificationsByChannel }) {
+function PipelineColumn({ stage, channels, selectedIds, onSelect, onDrop, onDragStart, dragOver, setDragOver, onChannelClick, typeMap, showKam, dateType, classificationsByChannel }) {
   const isOver = dragOver === stage.key;
+  const visible = selectedIds.length ? channels.filter(channel => selectedIds.includes(channel.id)) : channels;
 
   const volTotals = {};
   channels.forEach(ch => {
@@ -203,6 +205,7 @@ function PipelineColumn({ stage, channels, onDrop, onDragStart, dragOver, setDra
         <span className="text-[11px] font-bold uppercase tracking-wide whitespace-nowrap" style={{ color: stage.color }}>{stage.label}</span>
         <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[#dde1e8] text-[#5a6078] flex-shrink-0">{channels.length}</span>
       </div>
+      <StageChannelPicker stage={stage} channels={channels} selectedIds={selectedIds} onSelect={onSelect} />
       {hasVolumes && (
         <div className="flex flex-wrap gap-1 px-1 mb-2">
           {Object.entries(volTotals).map(([unitKey, total]) => {
@@ -218,12 +221,12 @@ function PipelineColumn({ stage, channels, onDrop, onDragStart, dragOver, setDra
       )}
       <div className={`flex-1 space-y-2 p-1.5 rounded-xl min-h-[120px] transition-colors ${isOver ? 'bg-[#1a1a2e] ring-1' : 'bg-transparent'}`}
         style={isOver ? { ringColor: stage.color } : {}}>
-        {channels.map(ch => (
+        {visible.map(ch => (
           <ChannelCard key={ch.id} channel={ch} stage={stage} onDragStart={onDragStart}
             onClick={onChannelClick} typeMap={typeMap} showKam={showKam} dateType={dateType}
             classifications={classificationsByChannel?.[ch.id]} />
         ))}
-        {channels.length === 0 && !isOver && (
+        {visible.length === 0 && !isOver && (
           <div className="flex items-center justify-center h-20 border border-dashed border-[#dde1e8] rounded-xl">
             <span className="text-[10px] text-[#c5cbd6]">Sin canales</span>
           </div>
@@ -239,7 +242,7 @@ function PipelineColumn({ stage, channels, onDrop, onDragStart, dragOver, setDra
 }
 
 // ============ MOBILE VIEW ============
-function PipelineMobile({ channelsByStage, onMove, loading, onChannelClick, typeMap, showKam, dateType }) {
+function PipelineMobile({ channelsByStage, selections, onSelect, onMove, loading, onChannelClick, showKam, dateType }) {
   const [expandedStage, setExpandedStage] = useState(null);
   const [movingChannel, setMovingChannel] = useState(null);
 
@@ -250,6 +253,8 @@ function PipelineMobile({ channelsByStage, onMove, loading, onChannelClick, type
       {STATUS_LIST.map(stage => {
         const channels = channelsByStage[stage.key] || [];
         const isExpanded = expandedStage === stage.key;
+        const selectedIds = selections[stage.key] ?? [];
+        const visible = selectedIds.length ? channels.filter(channel => selectedIds.includes(channel.id)) : channels;
         return (
           <div key={stage.key}>
             <button onClick={() => setExpandedStage(isExpanded ? null : stage.key)}
@@ -260,10 +265,12 @@ function PipelineMobile({ channelsByStage, onMove, loading, onChannelClick, type
               <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: stage.bg, color: stage.color }}>{channels.length}</span>
               <ChevronRight size={14} style={{ color: '#8b90a0', transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }} />
             </button>
+            <StageChannelPicker stage={stage} channels={channels} selectedIds={selectedIds}
+              onSelect={(key, ids) => { onSelect(key, ids); setExpandedStage(key); }} />
             {isExpanded && (
               <div className="mt-1 ml-5 space-y-1.5 pb-2">
-                {channels.length === 0 && <div className="text-xs text-[#8b90a0] py-3 text-center">Sin canales en esta fase</div>}
-                {channels.map(ch => (
+                {visible.length === 0 && <div className="text-xs text-[#8b90a0] py-3 text-center">Sin canales para esta selección</div>}
+                {visible.map(ch => (
                   <div key={ch.id} className="flex items-center gap-2 p-2.5 rounded-lg bg-[#ffffff] border" style={{ borderColor: stage.border }}>
                     <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onChannelClick(ch.id)}>
                       <div className="text-sm font-semibold truncate hover:text-[#E87A1E] transition-colors">{ch.name}</div>
@@ -371,10 +378,12 @@ export default function PipelinePage() {
   const canUseAnerr = useAnerrAccess(user?.id);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [networksOpen, setNetworksOpen] = useState(() => searchParams.get('view') === 'redes-caes');
+  const [stageSelections, setStageSelections] = useState({});
   const [anerrOpen, setAnerrOpen] = useState(() => searchParams.get('anerr') === '1');
   const [anerrView, setAnerrView] = useState(() => searchParams.get('view') === 'seguimiento' ? 'seguimiento' : 'pipeline');
   const [anerrLink, setAnerrLink] = useState('');
-  const anerrActive = canUseAnerr && anerrOpen;
+  const anerrActive = canUseAnerr && anerrOpen && !networksOpen;
   const { typeMap } = useChannelTypes();
   const [channels, setChannels] = useState([]);
   const [activityChannelIds, setActivityChannelIds] = useState(new Set());
@@ -406,7 +415,8 @@ export default function PipelinePage() {
 
   useEffect(() => {
     const params = new URLSearchParams();
-    if (anerrOpen) {
+    if (networksOpen) params.set('view', 'redes-caes');
+    else if (anerrOpen) {
       params.set('anerr', '1');
       if (anerrView === 'seguimiento') params.set('view', anerrView);
     }
@@ -417,7 +427,7 @@ export default function PipelinePage() {
     if (period === 'custom' && customFrom) params.set('from', customFrom);
     if (period === 'custom' && customTo) params.set('to', customTo);
     setSearchParams(params, { replace: true });
-  }, [selectedKam, leadOrigin, period, dateType, customFrom, customTo, anerrOpen, anerrView, setSearchParams]);
+  }, [selectedKam, leadOrigin, period, dateType, customFrom, customTo, anerrOpen, anerrView, networksOpen, setSearchParams]);
 
   useEffect(() => { if (user) { loadChannels(); if (isManager) loadTeamKams(); } }, [user]);
   useEffect(() => {
@@ -659,7 +669,8 @@ export default function PipelinePage() {
 
   function handleChannelClick(channelId) {
     const pipelineParams = new URLSearchParams();
-    if (anerrActive) {
+    if (networksOpen) pipelineParams.set('view', 'redes-caes');
+    else if (anerrActive) {
       pipelineParams.set('anerr', '1');
       if (anerrView === 'seguimiento') pipelineParams.set('view', anerrView);
     }
@@ -734,13 +745,36 @@ export default function PipelinePage() {
     return `${r.start.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} — ${r.end.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
   })();
 
+  function selectStageChannels(stage, ids) {
+    setStageSelections(current => ({ ...current, [stage]: ids }));
+  }
+
+  function switchPortfolio(view) {
+    setNetworksOpen(view === 'networks');
+    setAnerrOpen(view === 'anerr');
+    setStageSelections({});
+  }
+
+  const portfolioNavigation = (
+    <nav aria-label="Vistas del pipeline" className="mb-4 inline-flex flex-wrap gap-1 rounded-xl border border-surface-3 bg-surface-1 p-1">
+      {[
+        ['general', 'General', !anerrActive && !networksOpen],
+        ...(canUseAnerr ? [['anerr', 'ANERR', anerrActive]] : []),
+        ['networks', 'Redes CAEs', networksOpen],
+      ].map(([view, label, active]) => (
+        <button key={view} type="button" aria-pressed={active} onClick={() => switchPortfolio(view)}
+          className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${active
+            ? 'bg-navy-700 text-white shadow-sm' : 'text-navy-700 hover:bg-navy-50'}`}>
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+
   const anerrNavigation = anerrActive && (
     <div className="mb-4 rounded-xl border border-navy-100 bg-navy-50 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-lg font-extrabold text-navy-700">Cartera ANERR</h1>
-        <button type="button" className="text-xs font-bold text-navy-700 underline" onClick={() => setAnerrOpen(false)}>
-          Volver al pipeline general
-        </button>
       </div>
       <div className="mt-3 flex w-fit gap-1 rounded-lg border border-navy-100 bg-white p-1" role="group" aria-label="Vista ANERR">
         {[['pipeline', 'Pipeline'], ['seguimiento', 'Seguimiento']].map(([view, label]) => (
@@ -753,18 +787,24 @@ export default function PipelinePage() {
     </div>
   );
 
+  if (networksOpen) return (
+    <div>{portfolioNavigation}
+      <PipelineCaesNetworks channels={channels} loading={loading} onChannelClick={handleChannelClick} />
+    </div>
+  );
+
   if (anerrActive && anerrView === 'seguimiento') return (
-    <div>{anerrNavigation}<AnerrFollowup onChannelClick={handleChannelClick} /></div>
+    <div>{portfolioNavigation}{anerrNavigation}<AnerrFollowup onChannelClick={handleChannelClick} /></div>
   );
 
   return (
     <div>
+      {portfolioNavigation}
       {anerrNavigation}
       <div className="flex items-center justify-between mb-3">
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-xl font-extrabold tracking-tight">{anerrActive ? 'Pipeline ANERR' : 'Pipeline'}</h1>
-            {canUseAnerr && !anerrActive && <button type="button" className="border rounded-lg px-3 py-1 text-xs font-bold" onClick={() => setAnerrOpen(true)}>ANERR</button>}
           </div>
           <p className="text-xs text-[#5a6078]">
             {filteredChannels.length} canales · {totalInPipeline} en proceso
@@ -948,13 +988,14 @@ export default function PipelinePage() {
       {loading || loadingActivities ? (
         <div className="flex items-center justify-center py-16"><Loader2 size={24} className="animate-spin text-[#E87A1E]" /></div>
       ) : isMobile ? (
-        <PipelineMobile channelsByStage={channelsByStage} onMove={moveChannel} loading={loading}
+        <PipelineMobile channelsByStage={channelsByStage} selections={stageSelections} onSelect={selectStageChannels} onMove={moveChannel} loading={loading}
           onChannelClick={handleChannelClick} typeMap={typeMap} showKam={showKam} dateType={dateType}
           classificationsByChannel={classificationsByChannel} />
       ) : (
         <div ref={scrollRef} className="flex gap-2 overflow-x-auto scrollbar-hide pb-4" style={{ minHeight: 300 }}>
           {STATUS_LIST.map(stage => (
             <PipelineColumn key={stage.key} stage={stage} channels={channelsByStage[stage.key] || []}
+              selectedIds={stageSelections[stage.key] ?? []} onSelect={selectStageChannels}
               onDrop={moveChannel} onDragStart={setDraggingId} dragOver={dragOver} setDragOver={setDragOver}
               onChannelClick={handleChannelClick} typeMap={typeMap} showKam={showKam} dateType={dateType}
               classificationsByChannel={classificationsByChannel} />

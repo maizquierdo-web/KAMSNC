@@ -968,7 +968,7 @@ function ChannelDetail({ channelId, onBack, backLabel, types, typeMap }) {
             setChannel(prev => ({ ...prev, assigned_to: kamId }));
           }} onActivityChange={() => setActivityRefreshKey(key => key + 1)} />
         </div>
-        {isCaesChannel && channel.caes_parent_channel_id !== undefined && (
+        {isCaesChannel && channel.caes_is_installer !== undefined && (
           <ChannelCaesNetwork key={channelId} channel={channel}
             onUpdate={changes => setChannel(current => ({ ...current, ...changes }))} />
         )}
